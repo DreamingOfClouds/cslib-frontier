@@ -97,6 +97,7 @@ variable {𝒜 : Type*} [Ring 𝒜] [StarRing 𝒜] [PartialOrder 𝒜] [StarOrd
   [StarModule ℂ 𝒜] [SelfAdjointDecompose 𝒜] [TopologicalSpace 𝒜]
   [ContinuousFunctionalCalculus ℝ 𝒜 IsSelfAdjoint] [NonnegSpectrumClass ℝ 𝒜]
 
+omit [NonnegSpectrumClass ℝ 𝒜] in
 /-- The squared anticommutation defect of the first player's observables in a CHSH strategy is at
 most `K ε` when it wins with probability at least `cos²(π/8) - ε`. -/
 theorem norm_anticomm_sq_le_of_chsh (G : CommutingStrategy Bool Bool Bool Bool 𝒜) {ε : ℝ}
@@ -114,6 +115,7 @@ theorem norm_anticomm_sq_le_of_chsh (G : CommutingStrategy Bool Bool Bool Bool �
 
 variable {ι : Type*} [Fintype ι] [DecidableEq ι]
 
+omit [NonnegSpectrumClass ℝ 𝒜] in
 /-- **CHSH operator transfer** (a step toward [Natarajan and Vidick, §4.3.2, Lemma 18]). For every
 pair with `a · b = 1`, let the CHSH strategy `G(a, b)` in the common state `φ` have first-player
 observables `X'(a, b)`, `Z'(a, b)` and win with probability at least `cos²(π/8) - ε(a, b)`. If the
@@ -146,6 +148,7 @@ theorem oddExpect_norm_anticomm_sq_le_of_chsh (φ : AlgState 𝒜) (X Z : (ι �
   rw [add_comm (Z b * X a)] at htr
   linarith
 
+omit [NonnegSpectrumClass ℝ 𝒜] in
 /-- **The Pauli-family defect from the CHSH anticommutation test, consistency and linearity.** Let
 Alice's unitaries `X(a)`, `Z(b)` with `X(0) = 1` have consistent unitary copies `X''(a)`, `Z''(b)`
 for Bob, commuting with them, as in the linearity and consistency tests, and let the CHSH

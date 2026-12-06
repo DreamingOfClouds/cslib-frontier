@@ -168,6 +168,7 @@ theorem expect_le_of_pauliBraidingDiagonal_checks
   rw [mul_div_assoc] at hdiv
   linarith
 
+omit [NonnegSpectrumClass ℝ 𝒜] in
 /-- On a diagonal round, the single-seed rejection probability is the logical strategy's
 rejection sum over the duplicated pair and the sorted linearity query with the dummy. -/
 theorem one_sub_commutingWinProb_pauliBraidingDiagonal_pure_seed
@@ -193,6 +194,7 @@ theorem one_sub_commutingWinProb_pauliBraidingDiagonal_pure_seed
   · rfl
   · simp only [logical, Bool.cond_true, Prod.swap_prod_mk, S.prob_swap]; exact sum_comm
 
+omit [NonnegSpectrumClass ℝ 𝒜] in
 /-- Two checks with the same visible questions charge the probability of any pair
 answer on which their required bits differ to the sum of their rejection probabilities. -/
 theorem prob_bad_le_of_pauliBraidingDiagonal_checks (a dummy : Fin n → Bool)
@@ -241,6 +243,7 @@ theorem prob_bad_le_of_pauliBraidingDiagonal_checks (a dummy : Fin n → Bool)
   have hn := logical.prob_nonneg question pointQuestion p q
   split_ifs with hp hk hl <;> first | linarith | exact absurd ⟨hk, hl⟩ (hchecks p q hp)
 
+omit [NonnegSpectrumClass ℝ 𝒜] in
 /-- If the two bits of the duplicated pair answer differ, at least one of the two
 equality checks rejects. The average mismatch is weighted by the uniform mass of a tie. -/
 theorem expect_prob_mismatch_pauliBraidingDiagonal_le :
