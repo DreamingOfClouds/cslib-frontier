@@ -23,9 +23,10 @@ import CslibFrontier.Probability.PMF.UniformPoint
 
 A fixed-count step of [BonehShoup2023], Exercise 6.3(a), printed pp. 246–247. The challenger
 samples independent secret keys and uses each query's index to select its key. Freshness is
-relative to signing replies under that index. The game reuses Attack Game 6.2, including its
-total replies to replays. The key count is a parameter of the experiment, while the exercise
-lets the adversary choose it before any queries.
+relative to signing replies under that index. Lean's `vqOracle` returns a verification verdict
+on every pair and counts only fresh accepted pairs as wins. Attack Game 6.2 (printed p. 221)
+admits only verification pairs absent from the signing log. The exercise lets the adversary
+choose the key count before its queries. Here the count is an experiment parameter.
 
 Recording the slot of the first fresh accepted verification gives the event used in the
 guessing argument of part (b). Guessing that slot costs precisely the number of keys.
