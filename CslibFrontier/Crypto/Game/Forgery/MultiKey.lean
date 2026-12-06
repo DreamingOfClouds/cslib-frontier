@@ -10,8 +10,9 @@ module
 public import CslibFrontier.Crypto.Game.Forgery.VerificationQueries
 public import CslibFrontier.Languages.Probabilistic.Oracle.Substitution
 import CslibFrontier.Languages.Probabilistic.Norm
+import CslibFrontier.Languages.Probabilistic.Oracle.QueryCount
 import CslibFrontier.Languages.Probabilistic.Oracle.Simulation
-import CslibFrontier.Languages.Probabilistic.Oracle.Substitution.QueryCount
+import CslibFrontier.Languages.Probabilistic.Oracle.Simulation.Handler
 import CslibFrontier.Languages.Probabilistic.Oracle.Substitution.RunWith
 import CslibFrontier.Languages.Probabilistic.Oracle.Support
 import CslibFrontier.Languages.Probabilistic.QueryCount.Support
@@ -48,7 +49,7 @@ guessing argument of part (b). Guessing that slot costs precisely the number of 
   specified slot.
 * `Cslib.Crypto.multiKeyVqToSingleForgerAt`: forward a specified slot to a single-key challenger.
 * `Cslib.Crypto.multiKeyVqToSingleForger`: choose the forwarded slot uniformly and sample
-  the other keys independently.
+  the other keys independently, stopping at the first fresh accepted verification.
 * `Cslib.Crypto.multiKeyVqForgeExperimentWithSetup`: let the adversary choose a positive
   key count and its continuation before generating keys.
 * `Cslib.Crypto.multiKeyVqToSingleForgerWithSetup`: run the same setup in a single-key reduction.
@@ -63,8 +64,8 @@ guessing argument of part (b). Guessing that slot costs precisely the number of 
   an independent uniform guess of the first winning slot.
 * `Cslib.Crypto.eval_vqForgeExperiment_multiKeyVqToSingleForgerAt`: the fixed-slot reduction
   has the same win law as monitoring that slot in the multi-key game.
-* `Cslib.Crypto.multiKeyVqForgeExperiment_le_mul_single`: the multi-key win probability is
-  at most the number of slots times the single-key reduction's win probability.
+* `Cslib.Crypto.multiKeyVqForgeExperiment_eq_mul_single`: the multi-key win probability is
+  the number of slots times the stopping reduction's win probability.
 * `Cslib.Crypto.isCostBounded_multiKeyVqToSingleForger`: the reduction preserves pathwise
   budgets for weighted signing and verification calls.
 * `Cslib.Crypto.multiKeyVqForgeExperimentWithSetup_le_mul_single`: a cap on the chosen key
@@ -361,6 +362,49 @@ private theorem freshPair_projectSlotLog {M Tag : Type} [DecidableEq M] [Decidab
   · intro h
     exact ⟨_, h, by simp⟩
 
+private def firstWinSlotHandler {K M Tag : Type} [Inhabited Tag] [DecidableEq M]
+    [DecidableEq Tag] {count : ℕ} (slot : Fin (count + 1)) (localKeys : Fin count → K)
+    (sign : K → M → ProbComp Tag) (verify : K → M → Tag → Bool)
+    (q : (Fin (count + 1) × M) ⊕ ((Fin (count + 1) × M) × Tag)) :
+    StateT (IndexedVqState (count + 1) M Tag) (ProbOracleComp (forgeVqSpec M Tag))
+      (forgeVqSpec (Fin (count + 1) × M) Tag q) := fun st =>
+  if st.winningSlots.head?.isSome then
+    match q with
+    | .inl _ => pure (default, st)
+    | .inr _ => pure (false, st)
+  else
+    match q with
+    | .inl im => do
+      let reply ← singleSlotHandler slot localKeys sign verify (.inl im)
+      return (reply, { st with log := st.log ++ [(im, reply)] })
+    | .inr ((i, m), tag) => do
+      let reply ← singleSlotHandler slot localKeys sign verify (.inr ((i, m), tag))
+      let wins := reply && freshPair (i, m) tag st.log
+      return (reply, { st with winningSlots := if wins then [i] else st.winningSlots })
+
+private def firstWinSlotForger {K M Tag : Type} [Inhabited Tag] [DecidableEq M]
+    [DecidableEq Tag] {count : ℕ} (slot : Fin (count + 1)) (localKeys : Fin count → K)
+    (sign : K → M → ProbComp Tag) (verify : K → M → Tag → Bool)
+    (A : ProbOracleComp (forgeVqSpec (Fin (count + 1) × M) Tag) Unit) :
+    ProbOracleComp (forgeVqSpec M Tag) Unit :=
+  Prod.fst <$> (OracleComp.interpret
+    (OracleComp.sumHandler (fun n => StateT.lift (ProbOracleComp.sample (ProbComp.unifFin n)))
+      (firstWinSlotHandler slot localKeys sign verify)) A).run ⟨[], []⟩
+
+private theorem eval_replicateFin_insertNth {K : Type} {count : ℕ}
+    (slot : Fin (count + 1)) (keyGen : ProbComp K) :
+    ProbComp.eval (OracleComp.replicateFin (count + 1) keyGen) =
+      keyGen.eval.bind fun k =>
+        (ProbComp.eval (OracleComp.replicateFin count keyGen)).map (slot.insertNth k) := by
+  have h := congrArg (PMF.map fun p : K × (Fin count → K) =>
+      slot.insertNth (α := fun _ => K) p.1 p.2)
+    (ProbComp.eval_pi_succAbove (fun _ => keyGen) slot)
+  have hinsert : (fun keys : Fin (count + 1) → K =>
+      slot.insertNth (keys slot) (fun i => keys (slot.succAbove i))) = id :=
+    funext (Fin.insertNth_self_removeNth slot)
+  simpa only [PMF.map_comp, Function.comp_def, PMF.map_bind, ← OracleComp.replicateFin_eq_pi,
+    hinsert, PMF.map_id] using h
+
 /-- The fixed-slot simulation step of [BonehShoup2023], Exercise 6.3(b).
 Sampling the other keys and forwarding one slot to Attack Game 6.2 gives the exact win law
 of the multi-key game counted at that slot, including repeats and adaptive queries. -/
@@ -373,20 +417,8 @@ theorem eval_vqForgeExperiment_multiKeyVqToSingleForgerAt {K M Tag : Type} [Inha
         let localKeys ← ProbOracleComp.sample (OracleComp.replicateFin count keyGen)
         multiKeyVqToSingleForgerAt slot localKeys sign verify A)).eval =
       (multiKeyVqSlotExperiment slot keyGen sign verify A).eval := by
-  have hkeys :
-      ProbComp.eval (OracleComp.replicateFin (count + 1) keyGen) =
-        keyGen.eval.bind fun k =>
-          (ProbComp.eval (OracleComp.replicateFin count keyGen)).map (slot.insertNth k) := by
-    have h := congrArg (PMF.map fun p : K × (Fin count → K) =>
-        slot.insertNth (α := fun _ => K) p.1 p.2)
-      (ProbComp.eval_pi_succAbove (fun _ => keyGen) slot)
-    have hinsert : (fun keys : Fin (count + 1) → K =>
-        slot.insertNth (keys slot) (fun i => keys (slot.succAbove i))) = id :=
-      funext (Fin.insertNth_self_removeNth slot)
-    simpa only [PMF.map_comp, Function.comp_def, PMF.map_bind, ← OracleComp.replicateFin_eq_pi,
-      hinsert, PMF.map_id] using h
   simp only [vqForgeExperiment, multiKeyVqSlotExperiment, pmf_norm, ProbOracleComp.eval_runState,
-    ProbOracleComp.runWith_sample_bind, hkeys]
+    ProbOracleComp.runWith_sample_bind, eval_replicateFin_insertNth slot]
   refine congrArg (PMF.bind keyGen.eval) (funext fun k => ?_)
   refine congrArg (PMF.bind (ProbComp.eval (OracleComp.replicateFin count keyGen)))
     (funext fun localKeys => ?_)
@@ -425,35 +457,81 @@ theorem eval_vqForgeExperiment_multiKeyVqToSingleForgerAt {K M Tag : Type} [Inha
         simp [singleSlotHandler, recordWinningSlots, vqOracle, project,
           ProbOracleComp.runWith_pure, ProbComp.eval_pure, Ne.symm, hVerify, hFresh]
 
-private theorem firstWinGuess_le_slot {K M Tag : Type} [Inhabited Tag]
-    [DecidableEq M] [DecidableEq Tag] {count : ℕ} (slot : Fin count) (keyGen : ProbComp K)
+private theorem eval_vqForgeExperiment_firstWinSlotForger {K M Tag : Type} [Inhabited Tag]
+    [DecidableEq M] [DecidableEq Tag] {count : ℕ} (slot : Fin (count + 1)) (keyGen : ProbComp K)
     (sign : K → M → ProbComp Tag) (verify : K → M → Tag → Bool)
-    (A : ProbOracleComp (forgeVqSpec (Fin count × M) Tag) Unit) :
-    ((multiKeyVqFirstWinExperiment keyGen sign verify A).eval.map
-      fun i => decide (i = some slot)) true ≤
-      (multiKeyVqSlotExperiment slot keyGen sign verify A).eval true := by
-  simp only [eval_multiKeyVqFirstWinExperiment_continuing, multiKeyVqSlotExperiment, pmf_norm,
-    ProbOracleComp.eval_runState, ← PMF.bind_pure_comp]
-  refine Probability.PMF.bind_apply_mono_on_support _ true fun keys _ => ?_
-  refine Probability.PMF.bind_apply_mono_on_support _ true fun ⟨_, st⟩ _ => ?_
-  by_cases h : st.winningSlots.head? = some slot
-  · simp [h, List.mem_of_head? h]
-  · simp [h]
+    (A : ProbOracleComp (forgeVqSpec (Fin (count + 1) × M) Tag) Unit) :
+    (vqForgeExperiment (((), ·) <$> keyGen) (Signer.ofSign sign)
+      (fun () => verify) (fun () => do
+        let localKeys ← ProbOracleComp.sample (OracleComp.replicateFin count keyGen)
+        firstWinSlotForger slot localKeys sign verify A)).eval =
+      (multiKeyVqFirstWinExperiment keyGen sign verify A).eval.map
+        (fun winner => decide (winner = some slot)) := by
+  simp only [vqForgeExperiment, multiKeyVqFirstWinExperiment, pmf_norm,
+    ProbOracleComp.eval_runState, ProbOracleComp.runWith_sample_bind,
+    eval_replicateFin_insertNth slot]
+  refine congrArg (PMF.bind keyGen.eval) (funext fun k => ?_)
+  refine congrArg (PMF.bind (ProbComp.eval (OracleComp.replicateFin count keyGen)))
+    (funext fun localKeys => ?_)
+  let project (st : IndexedVqState (count + 1) M Tag) : VqOracleState M Tag :=
+    ⟨projectSlotLog slot st.log, decide (st.winningSlots.head? = some slot)⟩
+  have h := ProbOracleComp.runWith_run_interpret_map
+    (firstWinSlotHandler slot localKeys sign verify)
+    (fun q st => (vqOracle (Signer.ofSign sign) (fun () => verify) () k q st).eval)
+    (fun q st => (recordFirstWinningSlot sign verify (slot.insertNth k localKeys) q st).eval)
+    id project (fun q st => ?_) A ⟨[], []⟩
+  · simpa only [firstWinSlotForger, ProbOracleComp.runWith_map, project, projectSlotLog,
+      List.filterMap_nil, List.head?_nil, reduceCtorEq, decide_false, pmf_norm, Prod.map,
+      Function.comp_def, id_eq]
+      using congrArg (fun p => p.bind fun x => PMF.pure x.2.won) h
+  by_cases stopped : st.winningSlots.head?.isSome
+  · cases q <;>
+      simp [StateT.run, firstWinSlotHandler, recordFirstWinningSlot, stopped,
+        ProbComp.eval_pure]
+  have hn : st.winningSlots = [] := by
+    cases hw : st.winningSlots with
+    | nil => rfl
+    | cons i rest => simp [hw] at stopped
+  cases q with
+  | inl im =>
+    obtain ⟨i, m⟩ := im
+    rcases slot.eq_self_or_eq_succAbove i with rfl | ⟨j, rfl⟩
+    · simp [StateT.run, firstWinSlotHandler, recordFirstWinningSlot, stopped, singleSlotHandler,
+        recordWinningSlots, vqOracle, Signer.ofSign, project, projectSlotLog, pmf_norm,
+        List.filterMap_append]
+    · simp [StateT.run, firstWinSlotHandler, recordFirstWinningSlot, stopped, singleSlotHandler,
+        recordWinningSlots, vqOracle, Signer.ofSign, project, projectSlotLog, pmf_norm,
+        List.filterMap_append, Fin.succAbove_ne]
+  | inr p =>
+    obtain ⟨⟨i, m⟩, tag⟩ := p
+    rcases slot.eq_self_or_eq_succAbove i with rfl | ⟨j, rfl⟩
+    · cases hVerify : verify k m tag <;> cases hFresh : freshPair (i, m) tag st.log <;>
+        simp [StateT.run, firstWinSlotHandler, recordFirstWinningSlot, singleSlotHandler,
+          recordWinningSlots, vqOracle, project, hn, hVerify, hFresh, freshPair_projectSlotLog,
+          pmf_norm]
+    · cases hVerify : verify (localKeys j) m tag <;>
+        cases hFresh : freshPair (slot.succAbove j, m) tag st.log <;>
+        simp [StateT.run, firstWinSlotHandler, recordFirstWinningSlot, singleSlotHandler,
+          recordWinningSlots, vqOracle, project, hn, hVerify, hFresh, Fin.succAbove_ne,
+          pmf_norm]
 
 /-- Choose the challenged slot uniformly, sample the remaining keys independently, and run the
-indexed adversary with those local keys and the single-key challenger. -/
-def multiKeyVqToSingleForger {K M Tag : Type} {count : ℕ} (keyGen : ProbComp K)
+indexed adversary with those local keys and the single-key challenger. After the first fresh
+accepted verification on any slot, answer with local defaults without forwarding further calls. -/
+def multiKeyVqToSingleForger {K M Tag : Type} [Inhabited Tag] [DecidableEq M] [DecidableEq Tag]
+    {count : ℕ} (keyGen : ProbComp K)
     (sign : K → M → ProbComp Tag) (verify : K → M → Tag → Bool)
     (A : ProbOracleComp (forgeVqSpec (Fin (count + 1) × M) Tag) Unit) :
     ProbOracleComp (forgeVqSpec M Tag) Unit := do
   let slot ← ProbOracleComp.sample (ProbComp.unifFin count)
   let localKeys ← ProbOracleComp.sample (OracleComp.replicateFin count keyGen)
-  multiKeyVqToSingleForgerAt slot localKeys sign verify A
+  firstWinSlotForger slot localKeys sign verify A
 
 /-- The uniform-guess reduction keeps any pathwise external-query budget that charges
 `signCost` for signing and `verifyCost` for verification. The choice of slot, key setup,
 and local signing use private samples. -/
-theorem isCostBounded_multiKeyVqToSingleForger {K M Tag : Type} {count : ℕ}
+theorem isCostBounded_multiKeyVqToSingleForger {K M Tag : Type} [Inhabited Tag]
+    [DecidableEq M] [DecidableEq Tag] {count : ℕ}
     (keyGen : ProbComp K) (sign : K → M → ProbComp Tag) (verify : K → M → Tag → Bool)
     {A : ProbOracleComp (forgeVqSpec (Fin (count + 1) × M) Tag) Unit}
     {signCost verifyCost budget : ℕ}
@@ -463,51 +541,67 @@ theorem isCostBounded_multiKeyVqToSingleForger {K M Tag : Type} {count : ℕ}
       (Sum.elim (fun _ => 0) (Sum.elim (fun _ => signCost) (fun _ => verifyCost)))
       (multiKeyVqToSingleForger keyGen sign verify A) budget := by
   let cost : M ⊕ (M × Tag) → ℕ := Sum.elim (fun _ => signCost) (fun _ => verifyCost)
-  have hslot (slot : Fin (count + 1)) (localKeys : Fin count → K) :
+  let indexedCost : (Fin (count + 1) × M) ⊕ ((Fin (count + 1) × M) × Tag) → ℕ :=
+    Sum.elim (fun _ => signCost) (fun _ => verifyCost)
+  have hquery (slot : Fin (count + 1)) (localKeys : Fin count → K)
+      (q : (Fin (count + 1) × M) ⊕ ((Fin (count + 1) × M) × Tag)) :
       OracleComp.IsCostBounded (Sum.elim (fun _ => 0) cost)
-        (multiKeyVqToSingleForgerAt slot localKeys sign verify A) budget := by
-    apply ProbOracleComp.isCostBounded_simulate (cost' := cost) _ hA
-    intro q
+        (singleSlotHandler slot localKeys sign verify q) (indexedCost q) := by
     rcases q with ⟨i, m⟩ | ⟨⟨i, m⟩, tag⟩
     · rcases slot.eq_self_or_eq_succAbove i with rfl | ⟨j, rfl⟩
-      · simp only [singleSlotHandler, Fin.insertNth_apply_same]
+      · simp only [singleSlotHandler, Fin.insertNth_apply_same, indexedCost]
         exact ProbOracleComp.isCostBounded_query cost (Sum.inl m)
-      · simp only [singleSlotHandler, Fin.insertNth_apply_succAbove]
+      · simp only [singleSlotHandler, Fin.insertNth_apply_succAbove, indexedCost]
         exact (ProbOracleComp.isCostBounded_sample cost (sign (localKeys j) m)).mono
           (Nat.zero_le signCost)
     · rcases slot.eq_self_or_eq_succAbove i with rfl | ⟨j, rfl⟩
-      · simp only [singleSlotHandler, Fin.insertNth_apply_same]
+      · simp only [singleSlotHandler, Fin.insertNth_apply_same, indexedCost]
         exact ProbOracleComp.isCostBounded_query cost (Sum.inr (m, tag))
-      · simp only [singleSlotHandler, Fin.insertNth_apply_succAbove]
+      · simp only [singleSlotHandler, Fin.insertNth_apply_succAbove, indexedCost]
         exact .pure _ _
+  have hslot (slot : Fin (count + 1)) (localKeys : Fin count → K) :
+      OracleComp.IsCostBounded (Sum.elim (fun _ => 0) cost)
+        (firstWinSlotForger slot localKeys sign verify A) budget := by
+    unfold firstWinSlotForger
+    apply (OracleComp.isCostBounded_map_iff _ _ _).mpr
+    refine ProbOracleComp.IsCostBounded.run_interpret (cost := indexedCost)
+      (handler := firstWinSlotHandler slot localKeys sign verify) ?_ hA ⟨[], []⟩
+    intro q st
+    by_cases stopped : st.winningSlots.head?.isSome
+    · cases q <;> simp only [StateT.run, firstWinSlotHandler, ite_eq_left stopped] <;>
+        exact .pure _ _
+    · rcases q with im | ⟨⟨i, m⟩, tag⟩
+      · simpa only [StateT.run, firstWinSlotHandler, ite_eq_right stopped, Nat.add_zero] using
+          (hquery slot localKeys (.inl im)).bind fun _ => OracleComp.IsCostBounded.pure _ 0
+      · simpa only [StateT.run, firstWinSlotHandler, ite_eq_right stopped, Nat.add_zero] using
+          (hquery slot localKeys (.inr ((i, m), tag))).bind fun _ =>
+            OracleComp.IsCostBounded.pure _ 0
   simpa only [multiKeyVqToSingleForger, Nat.zero_add] using
     (ProbOracleComp.isCostBounded_sample cost (ProbComp.unifFin count)).bind fun slot =>
       (ProbOracleComp.isCostBounded_sample cost (OracleComp.replicateFin count keyGen)).bind
         (hslot slot)
 
-/-- Concrete fixed-count reduction bound for the guessing argument of [BonehShoup2023],
-Exercise 6.3(b), printed pp. 246–247. The wrapper forwards the challenged slot throughout the
-run, so it can also win when a different slot wins first. -/
-theorem multiKeyVqForgeExperiment_le_mul_single {K M Tag : Type} [Inhabited Tag]
+/-- Exact fixed-count success law for the guessing argument of [BonehShoup2023], Exercise 6.3(b),
+printed pp. 246–247, in Lean's verification game. The reduction wins precisely when the first
+fresh accepted verification uses its independently guessed slot. -/
+theorem multiKeyVqForgeExperiment_eq_mul_single {K M Tag : Type} [Inhabited Tag]
     [DecidableEq M] [DecidableEq Tag] {count : ℕ} (keyGen : ProbComp K)
     (sign : K → M → ProbComp Tag) (verify : K → M → Tag → Bool)
     (A : ProbOracleComp (forgeVqSpec (Fin (count + 1) × M) Tag) Unit) :
-    (multiKeyVqForgeExperiment keyGen sign verify A).eval true ≤ ((count + 1 : ℕ) : ℝ≥0∞) *
+    (multiKeyVqForgeExperiment keyGen sign verify A).eval true = ((count + 1 : ℕ) : ℝ≥0∞) *
       (vqForgeExperiment (((), ·) <$> keyGen) (Signer.ofSign sign) (fun () => verify)
         (fun () => multiKeyVqToSingleForger keyGen sign verify A)).eval true := by
   have hLaw :
       (vqForgeExperiment (((), ·) <$> keyGen) (Signer.ofSign sign) (fun () => verify)
         (fun () => multiKeyVqToSingleForger keyGen sign verify A)).eval =
         (ProbComp.unifFin count).eval.bind
-          (fun slot => (multiKeyVqSlotExperiment slot keyGen sign verify A).eval) := by
-    simp only [← eval_vqForgeExperiment_multiKeyVqToSingleForgerAt, multiKeyVqToSingleForger,
+          (fun slot => (multiKeyVqFirstWinExperiment keyGen sign verify A).eval.map
+            (fun winner => decide (winner = some slot))) := by
+    simp only [← eval_vqForgeExperiment_firstWinSlotForger, multiKeyVqToSingleForger,
       vqForgeExperiment, pmf_norm, ProbOracleComp.eval_runState, ProbOracleComp.runWith_sample_bind]
     exact PMF.bind_comm _ _ _
   rw [multiKeyVqForgeExperiment_eq_mul_firstWinGuess, hLaw]
-  apply mul_le_mul_of_nonneg_left _ zero_le
-  simp only [ProbComp.eval_bind, ProbComp.eval_pure]
-  refine Probability.PMF.bind_apply_mono_on_support _ true fun slot _ => ?_
-  simpa only [pmf_norm, ← PMF.bind_pure_comp] using firstWinGuess_le_slot slot keyGen sign verify A
+  simp only [pmf_norm, ← PMF.bind_pure_comp]
 
 /-! ### Adversary-chosen key counts -/
 
@@ -528,7 +622,8 @@ def multiKeyVqForgeExperimentWithSetup {K M Tag : Type} [Inhabited Tag] [Decidab
 
 /-- Sample the adversary's setup privately and route one uniformly guessed slot of the
 selected continuation to the single-key challenger. -/
-def multiKeyVqToSingleForgerWithSetup {K M Tag : Type} (keyGen : ProbComp K)
+def multiKeyVqToSingleForgerWithSetup {K M Tag : Type} [Inhabited Tag] [DecidableEq M]
+    [DecidableEq Tag] (keyGen : ProbComp K)
     (sign : K → M → ProbComp Tag) (verify : K → M → Tag → Bool)
     (setup : ProbComp (MultiKeyVqSetup M Tag)) : ProbOracleComp (forgeVqSpec M Tag) Unit := do
   let choice ← ProbOracleComp.sample setup
@@ -536,7 +631,8 @@ def multiKeyVqToSingleForgerWithSetup {K M Tag : Type} (keyGen : ProbComp K)
 
 /-- A weighted external query budget on the supported setup choices bounds the reduction.
 The key-count choice and the local key draws consume private randomness. -/
-theorem isCostBounded_multiKeyVqToSingleForgerWithSetup {K M Tag : Type}
+theorem isCostBounded_multiKeyVqToSingleForgerWithSetup {K M Tag : Type} [Inhabited Tag]
+    [DecidableEq M] [DecidableEq Tag]
     (keyGen : ProbComp K) (sign : K → M → ProbComp Tag) (verify : K → M → Tag → Bool)
     (setup : ProbComp (MultiKeyVqSetup M Tag)) {signCost verifyCost budget : ℕ}
     (hBudget : ∀ choice ∈ setup.eval.support, OracleComp.IsCostBounded
@@ -573,7 +669,7 @@ theorem multiKeyVqForgeExperimentWithSetup_le_mul_single {K M Tag : Type} [Inhab
     exact PMF.bind_comm _ _ _
   rw [hLaw, multiKeyVqForgeExperimentWithSetup, ProbComp.eval_bind]
   refine Probability.PMF.bind_apply_le_mul_bind_apply_on_support _ fun choice hchoice => ?_
-  exact (multiKeyVqForgeExperiment_le_mul_single keyGen sign verify choice.forger).trans
+  exact (multiKeyVqForgeExperiment_eq_mul_single keyGen sign verify choice.forger).le.trans
     (mul_le_mul_of_nonneg_right (Nat.cast_le.mpr (hKeys choice hchoice)) zero_le)
 
 end Cslib.Crypto
