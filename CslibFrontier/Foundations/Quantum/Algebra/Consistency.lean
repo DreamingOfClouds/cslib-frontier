@@ -103,9 +103,7 @@ theorem sum_re_effect_mul_effect {β : Type*} [Fintype β]
     φ.map_one, Complex.one_re]
 
 variable [TopologicalSpace A] [ContinuousFunctionalCalculus ℝ A IsSelfAdjoint]
-  [NonnegSpectrumClass ℝ A]
 
-omit [NonnegSpectrumClass ℝ A] in
 /-- The agreement of commuting measurements is at most their total joint mass. -/
 theorem agreement_le_one (φ : AlgState A) (P Q : Measurement α A)
     (h : ∀ a b, Commute (P.effect a) (Q.effect b)) : agreement φ P Q ≤ 1 := by
@@ -116,14 +114,12 @@ theorem agreement_le_one (φ : AlgState A) (P Q : Measurement α A)
         (fun b _ => φ.re_apply_nonneg ((h a b).mul_nonneg (P.nonneg a) (Q.nonneg b))) (mem_univ a)
     _ = _ := sum_re_effect_mul_effect φ P Q
 
-omit [NonnegSpectrumClass ℝ A] in
 /-- An element between `0` and `1` satisfies `e² ≤ e`. -/
 theorem _root_.Cslib.Quantum.mul_self_le_self_of_nonneg_of_le_one {e : A} (h0 : 0 ≤ e)
     (h1 : e ≤ 1) : e * e ≤ e := by
   simpa [mul_sub, sub_nonneg] using Commute.mul_nonneg h0 (sub_nonneg.mpr h1)
     ((Commute.one_right _).sub_right (.refl _))
 
-omit [NonnegSpectrumClass ℝ A] in
 /-- An effect satisfies `E² ≤ E`. -/
 theorem effect_mul_self_le (P : Measurement α A) (a : α) :
     P.effect a * P.effect a ≤ P.effect a :=
@@ -131,8 +127,7 @@ theorem effect_mul_self_le (P : Measurement α A) (a : α) :
 
 variable [StarModule ℂ A] [SelfAdjointDecompose A]
 
-omit [TopologicalSpace A] [ContinuousFunctionalCalculus ℝ A IsSelfAdjoint]
-  [NonnegSpectrumClass ℝ A] in
+omit [TopologicalSpace A] [ContinuousFunctionalCalculus ℝ A IsSelfAdjoint] in
 private theorem norm_sub_effect_sq (φ : AlgState A) (P Q : Measurement α A)
     (a : α) (h : Commute (P.effect a) (Q.effect a)) :
     φ.norm (P.effect a - Q.effect a) ^ 2 =
@@ -153,7 +148,7 @@ private theorem norm_sub_effect_sq (φ : AlgState A) (P Q : Measurement α A)
   rw [AlgState.norm_sq, hexp, map_sub, map_add, Complex.sub_re, Complex.add_re, h2]
 
 omit [StarRing A] [StarOrderedRing A] [TopologicalSpace A]
-  [ContinuousFunctionalCalculus ℝ A IsSelfAdjoint] [NonnegSpectrumClass ℝ A]
+  [ContinuousFunctionalCalculus ℝ A IsSelfAdjoint]
   [StarModule ℂ A] [SelfAdjointDecompose A] in
 private theorem sum_re_effect_add_sub (φ : AlgState A) (P Q : Measurement α A) :
     (∑ a, ((φ (P.effect a)).re + (φ (Q.effect a)).re -
@@ -161,8 +156,7 @@ private theorem sum_re_effect_add_sub (φ : AlgState A) (P Q : Measurement α A)
   change ∑ a, (P.prob φ a + Q.prob φ a - 2 * (φ (P.effect a * Q.effect a)).re) = _
   rw [sum_sub_distrib, sum_add_distrib, P.sum_prob φ, Q.sum_prob φ, ← mul_sum, agreement]; ring
 
-omit [TopologicalSpace A] [ContinuousFunctionalCalculus ℝ A IsSelfAdjoint]
-  [NonnegSpectrumClass ℝ A] in
+omit [TopologicalSpace A] [ContinuousFunctionalCalculus ℝ A IsSelfAdjoint] in
 /-- For commuting projective measurements the squared distance is twice the disagreement. -/
 theorem sum_norm_sub_sq_eq_of_isProjective (φ : AlgState A) (P Q : Measurement α A)
     (h : ∀ a, Commute (P.effect a) (Q.effect a)) (hP : P.IsProjective) (hQ : Q.IsProjective) :
@@ -170,7 +164,6 @@ theorem sum_norm_sub_sq_eq_of_isProjective (φ : AlgState A) (P Q : Measurement 
   rw [← sum_re_effect_add_sub]
   exact sum_congr rfl fun a _ => by rw [norm_sub_effect_sq φ P Q a (h a), hP a, hQ a]
 
-omit [NonnegSpectrumClass ℝ A] in
 /-- **Consistency implies closeness**: if the effects of `P` and `Q` commute, then
 `∑_a ‖P_a - Q_a‖²_φ ≤ 2 - 2 · agreement`. -/
 theorem sum_norm_sub_sq_le (φ : AlgState A) (P Q : Measurement α A)
@@ -182,7 +175,7 @@ theorem sum_norm_sub_sq_le (φ : AlgState A) (P Q : Measurement α A)
   linarith only [φ.re_apply_mono (P.effect_mul_self_le a),
     φ.re_apply_mono (Q.effect_mul_self_le a)]
 
-omit [StarModule ℂ A] [SelfAdjointDecompose A] [NonnegSpectrumClass ℝ A] in
+omit [StarModule ℂ A] [SelfAdjointDecompose A] in
 /-- The sum of the squared effects of a measurement has state mass at most one. -/
 theorem sum_re_effect_sq_le_one (φ : AlgState A) (P : Measurement α A) :
     (∑ a, (φ (P.effect a * P.effect a)).re) ≤ 1 := by
@@ -191,8 +184,7 @@ theorem sum_re_effect_sq_le_one (φ : AlgState A) (P : Measurement α A) :
       sum_le_sum fun a _ => φ.re_apply_mono (P.effect_mul_self_le a)
     _ = 1 := P.sum_prob φ
 
-omit [TopologicalSpace A] [ContinuousFunctionalCalculus ℝ A IsSelfAdjoint]
-  [NonnegSpectrumClass ℝ A] in
+omit [TopologicalSpace A] [ContinuousFunctionalCalculus ℝ A IsSelfAdjoint] in
 /-- Agreement is bounded by the mean of the two squared-effect masses. -/
 theorem two_mul_agreement_le_sum_re_effect_sq (φ : AlgState A) (P Q : Measurement α A)
     (h : ∀ a, Commute (P.effect a) (Q.effect a)) :
@@ -204,8 +196,7 @@ theorem two_mul_agreement_le_sum_re_effect_sq (φ : AlgState A) (P Q : Measureme
   rw [norm_sub_effect_sq φ P Q a (h a)] at hn
   linarith only [hn]
 
-omit [TopologicalSpace A] [ContinuousFunctionalCalculus ℝ A IsSelfAdjoint]
-  [NonnegSpectrumClass ℝ A] in
+omit [TopologicalSpace A] [ContinuousFunctionalCalculus ℝ A IsSelfAdjoint] in
 /-- Squared state distance between measurements satisfies a triangle bound with factor two. -/
 theorem sum_norm_sub_sq_triangle (φ : AlgState A) (P Q R : Measurement α A) :
     (∑ a, φ.norm (P.effect a - R.effect a) ^ 2) ≤
@@ -221,7 +212,6 @@ theorem sum_norm_sub_sq_triangle (φ : AlgState A) (P Q R : Measurement α A) :
   exact hXY ▸ (pow_le_pow_left₀ (φ.norm_nonneg _) (φ.norm_add_le X Y) 2).trans
     (by nlinarith only [sq_nonneg (φ.norm X - φ.norm Y)])
 
-omit [NonnegSpectrumClass ℝ A] in
 /-- Measurements that agree with probability at least `1 - ε` have effects that are close in
 the state: `∑_a ‖P_a - Q_a‖²_φ ≤ 2ε`. -/
 theorem sum_norm_sub_sq_le_of_agreement (φ : AlgState A) (P Q : Measurement α A)
@@ -229,7 +219,6 @@ theorem sum_norm_sub_sq_le_of_agreement (φ : AlgState A) (P Q : Measurement α 
     ∑ a, φ.norm (P.effect a - Q.effect a) ^ 2 ≤ 2 * ε := by
   linarith [sum_norm_sub_sq_le φ P Q h]
 
-omit [NonnegSpectrumClass ℝ A] in
 /-- If two binary measurements have commuting effects, the squared distance between their
 observables is at most four times the probability that they disagree. -/
 theorem norm_observable_sub_sq_le (φ : AlgState A) (P Q : Measurement Bool A)
@@ -247,7 +236,6 @@ theorem norm_observable_sub_sq_le (φ : AlgState A) (P Q : Measurement Bool A)
   norm_num
   nlinarith
 
-omit [NonnegSpectrumClass ℝ A] in
 /-- The squared distance of a binary observable from the identity is bounded by
 four times its true outcome probability. -/
 theorem norm_observable_sub_one_sq_le (φ : AlgState A) (M : Measurement Bool A) :

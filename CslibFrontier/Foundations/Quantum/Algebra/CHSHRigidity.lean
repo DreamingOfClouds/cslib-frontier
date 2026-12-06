@@ -82,9 +82,7 @@ theorem chsh_rigidity (φ : AlgState A) {A₀ A₁ B₀ B₁ : A} (hA₀ : IsSel
   exact hv
 
 variable [TopologicalSpace A] [ContinuousFunctionalCalculus ℝ A IsSelfAdjoint]
-  [NonnegSpectrumClass ℝ A]
 
-omit [NonnegSpectrumClass ℝ A] in
 /-- A self-adjoint contraction `B` is as close to an involution as its state norm is to `1`:
 `‖1 - B²‖²_φ ≤ 1 - ‖B‖²_φ`. -/
 theorem norm_one_sub_mul_self_sq_le (φ : AlgState A) {B : A} (hB : IsSelfAdjoint B)
@@ -100,7 +98,6 @@ theorem norm_one_sub_mul_self_sq_le (φ : AlgState A) {B : A} (hB : IsSelfAdjoin
   have := φ.re_apply_mono hsq
   simpa [map_sub] using this
 
-omit [NonnegSpectrumClass ℝ A] in
 /-- **Robust rigidity of CHSH**, as approximations: if self-adjoint contractions reach
 `2√2 - η`, then with `δ = √(√2 η)`, `A₀ ≈ c(B₀ + B₁)`, `A₁ ≈ c(B₀ - B₁)` and `B_y² ≈ 1`, all
 `δ`-close in the state. -/
@@ -129,8 +126,7 @@ theorem chsh_approx (φ : AlgState A) {A₀ A₁ B₀ B₁ : A} (hA₀ : IsSelfA
   · rw [approx_iff, sub_zero]
     exact Real.le_sqrt_of_sq_le (by linarith)
 
-omit [TopologicalSpace A] [ContinuousFunctionalCalculus ℝ A IsSelfAdjoint]
-  [NonnegSpectrumClass ℝ A] in
+omit [TopologicalSpace A] [ContinuousFunctionalCalculus ℝ A IsSelfAdjoint] in
 /-- Left multiplication by `c(B₀ ± B₁)` with `c = 1/√2` and contractions `B_y` stretches the state
 norm by at most `√2`. -/
 theorem norm_smul_add_mul_le (φ : AlgState A) {B₀ B₁ : A} (hB₀' : star B₀ * B₀ ≤ 1)
@@ -151,7 +147,6 @@ theorem norm_smul_add_mul_le (φ : AlgState A) {B₀ B₁ : A} (hB₀' : star B�
         mul_le_mul_of_nonneg_left (hadd.trans (add_le_add h₀ h₁)) (by positivity)
     _ = √2 * φ.norm y := by rw [← two_mul, ← mul_assoc, h2]
 
-omit [NonnegSpectrumClass ℝ A] in
 /-- **Near-optimal CHSH observables anticommute**: if self-adjoint contractions with Alice's
 observables commuting with Bob's reach `2√2 - η` in the state `φ`, then
 `‖A₀A₁ + A₁A₀‖_φ ≤ (4 + 2√2) √(√2 η)`. -/

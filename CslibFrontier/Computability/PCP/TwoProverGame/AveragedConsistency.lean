@@ -60,7 +60,7 @@ uniform dummy string. The verifier reads only the answer coordinate for the chos
 
 variable [Ring 𝒜] [StarRing 𝒜] [PartialOrder 𝒜] [StarOrderedRing 𝒜] [Algebra ℂ 𝒜]
   [StarModule ℂ 𝒜] [SelfAdjointDecompose 𝒜] [TopologicalSpace 𝒜]
-  [ContinuousFunctionalCalculus ℝ 𝒜 IsSelfAdjoint] [NonnegSpectrumClass ℝ 𝒜]
+  [ContinuousFunctionalCalculus ℝ 𝒜 IsSelfAdjoint]
   [Module ℚ≥0 𝒜]
 
 /-- The decoded observable averaged over the dummy string at a fixed basis and checked string. -/
@@ -75,7 +75,7 @@ variable (basis : Bool)
   (S : CommutingStrategy (PauliConsistencyQuestion ι) (PauliConsistencyQuestion ι)
     (Bool × Bool) (Bool × Bool) 𝒜)
 
-omit [Module ℚ≥0 𝒜] [NonnegSpectrumClass ℝ 𝒜] in
+omit [Module ℚ≥0 𝒜] in
 private theorem expect_roundDistance_le :
     (𝔼 a : ι → Bool, 𝔼 b : ι → Bool, 𝔼 c : ι → Bool,
       let q := PauliConsistencyQuestion.ofChecked basis a b
@@ -94,7 +94,6 @@ private theorem expect_roundDistance_le :
   simpa only [pauliSameBasisTest, ← div_eq_inv_mul, ← card_univ,
     ← expect_eq_sum_div_card, Fintype.expect_prod_type, alice, bob] using h
 
-omit [NonnegSpectrumClass ℝ 𝒜] in
 private theorem expect_localDistance_le :
     (𝔼 a : ι → Bool, 𝔼 b : ι → Bool,
       let q := PauliConsistencyQuestion.ofChecked basis a b
@@ -105,7 +104,6 @@ private theorem expect_localDistance_le :
     (expect_roundDistance_le basis S)
   exact S.state.norm_sub_expect_sq_le univ univ_nonempty _ _
 
-omit [NonnegSpectrumClass ℝ 𝒜] in
 /-- The mean squared distance between the two averaged observables is at most four times the
 same-basis game's rejection probability. -/
 theorem expect_norm_sub_sq_le_of_pauliSameBasisTest :
@@ -118,7 +116,6 @@ theorem expect_norm_sub_sq_le_of_pauliSameBasisTest :
 
 open BitString
 
-omit [NonnegSpectrumClass ℝ 𝒜] in
 /-- Averaging Alice's dummy coordinate preserves consistency with the special-question observable
 on odd pairs. The left-hand side is masked by the odd-pair event, so the special-question
 rejection probability on the right is weighted by the same density. The two games share Alice's

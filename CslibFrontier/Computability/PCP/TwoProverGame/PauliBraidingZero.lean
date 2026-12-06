@@ -53,13 +53,11 @@ open BitString Finset Quantum
 
 variable {𝒜 : Type*} [Fintype A] [Ring 𝒜] [StarRing 𝒜] [PartialOrder 𝒜] [StarOrderedRing 𝒜]
   [Algebra ℂ 𝒜] [TopologicalSpace 𝒜] [ContinuousFunctionalCalculus ℝ 𝒜 IsSelfAdjoint]
-  [NonnegSpectrumClass ℝ 𝒜]
   (G : TwoProverGame Q Q A A) (special : Bool → Q) (decode : Bool → A → Bool)
   (roles basis : Bool)
   (S : CommutingStrategy (PauliBraidingQuestion n Q) (PauliBraidingQuestion n Q)
     ((Bool × Bool) ⊕ A) ((Bool × Bool) ⊕ A) 𝒜)
 
-omit [NonnegSpectrumClass ℝ 𝒜] in
 /-- For either role assignment, the three checks of a diagonal round bound the point
 player’s probability of a true decoded answer at zero.
 Malformed answers are decoded as false and still rejected by the verifier. -/
@@ -110,7 +108,6 @@ theorem prob_true_le_pauliBraidingDiagonal (a dummy : Fin n → Bool) :
   dsimp only at h
   linarith only [h, h0, h1, h2]
 
-omit [NonnegSpectrumClass ℝ 𝒜] in
 /-- The probability of a true decoded zero answer, averaged over the dummy and weighted by
 the uniform mass of zero, is at most twelve times the linearity-branch rejection probability. -/
 theorem expect_prob_true_pauliBraidingZero_le :
@@ -123,7 +120,6 @@ theorem expect_prob_true_pauliBraidingZero_le :
     expect_le_of_pauliBraidingDiagonal_checks G special decode roles basis S _
       (prob_true_le_pauliBraidingDiagonal G special decode roles basis S)
 
-omit [NonnegSpectrumClass ℝ 𝒜] in
 /-- When the pair player receives the duplicated zero string, their second bit can be
 true only if at least one of the first-coordinate and parity checks rejects. Both checks
 query zero with the same dummy. -/
@@ -141,7 +137,6 @@ theorem prob_true_second_le_pauliBraidingZero_tie (dummy : Fin n → Bool) :
     simpa only [linearityCheck, Fin.reduceEq, ite_true, ite_false, h, Bool.xor_true] using
       Ne.symm (Bool.not_ne_self bits.fst)
 
-omit [NonnegSpectrumClass ℝ 𝒜] in
 /-- The second-bit error at the duplicated zero query has the joint uniform weight of
 zero and its zero dummy. It is controlled by using the same player in the pair role. -/
 theorem weighted_prob_true_second_pauliBraidingZero_tie_le :
@@ -166,7 +161,6 @@ theorem weighted_prob_true_second_pauliBraidingZero_tie_le :
     NNRat.cast_natCast] at h
   simpa only [sq, ← div_div, ← inv_mul_eq_div, mul_inv_rev, mul_assoc] using h
 
-omit [NonnegSpectrumClass ℝ 𝒜] in
 /-- Both bases of the consistency decoder at zero are controlled by linearity rejection,
 including the second coordinate used by the Z-basis decoder on a duplicated query. -/
 theorem expect_prob_true_pauliBraidingConsistencyZero_le :
@@ -232,9 +226,8 @@ open BitString Finset Quantum
 
 variable {𝒜 : Type*} [Fintype A] [Ring 𝒜] [StarRing 𝒜] [PartialOrder 𝒜] [StarOrderedRing 𝒜]
   [Algebra ℂ 𝒜] [StarModule ℂ 𝒜] [SelfAdjointDecompose 𝒜] [TopologicalSpace 𝒜]
-  [ContinuousFunctionalCalculus ℝ 𝒜 IsSelfAdjoint] [NonnegSpectrumClass ℝ 𝒜] [Module ℚ≥0 𝒜]
+  [ContinuousFunctionalCalculus ℝ 𝒜 IsSelfAdjoint] [Module ℚ≥0 𝒜]
 
-omit [NonnegSpectrumClass ℝ 𝒜] in
 private theorem weighted_norm_zero_sub_one_le
     (G : TwoProverGame Q Q A A) (special : Bool → Q) (decode : Bool → A → Bool)
     (roles basis : Bool)
@@ -259,7 +252,6 @@ private theorem weighted_norm_zero_sub_one_le
   refine (div_le_div_of_nonneg_right hnorm (Nat.cast_nonneg _)).trans ?_
   rw [mul_div_assoc]; linarith only [h]
 
-omit [NonnegSpectrumClass ℝ 𝒜] in
 /-- The full uniform average of squared consistency distances of the basis observables
 is controlled by consistency rejection on the nonzero strings and linearity rejection at
 zero. Both branch scores use the very same commuting strategy. -/

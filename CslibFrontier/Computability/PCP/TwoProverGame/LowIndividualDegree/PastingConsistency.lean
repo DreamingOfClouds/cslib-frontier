@@ -159,7 +159,7 @@ noncomputable def transcriptLineStrategy (k : ℕ) (φ : AlgState A)
   (sliceLineStrategy φ M B hComm).sequential k hM
 
 variable [TopologicalSpace A] [ContinuousFunctionalCalculus ℝ A IsSelfAdjoint]
-  [NonnegSpectrumClass ℝ A] [StarModule ℂ A] [SelfAdjointDecompose A]
+  [StarModule ℂ A] [SelfAdjointDecompose A]
 
 /-- The probability of mismatch at the intersection of the isolated slice and line.
 The failure outcome on Alice's side does not count as a mismatch. -/
@@ -173,7 +173,7 @@ private theorem exists_successful_ne {α γ : Type*} (f : α → γ) (a : Option
     (∃ q, a = some q ∧ f q ≠ z) ↔ (∃ v, a.map f = some v ∧ v ≠ z) := by
   cases a <;> simp
 
-omit [StarModule ℂ A] [SelfAdjointDecompose A] [NonnegSpectrumClass ℝ A] in
+omit [StarModule ℂ A] [SelfAdjointDecompose A] in
 /-- The isolated slice event has exactly the successful mismatch weight of its
 evaluated outcomes. -/
 theorem isolatedSliceMismatch_eq_successfulMismatch [Fintype F] [DecidableEq F]
@@ -188,7 +188,7 @@ theorem isolatedSliceMismatch_eq_successfulMismatch [Fintype F] [DecidableEq F]
   ext ⟨a, b⟩
   exact exists_successful_ne (fun q : BoundedPolynomial F m d => eval u q.val) a (lineValue b t)
 
-omit [StarModule ℂ A] [SelfAdjointDecompose A] [NonnegSpectrumClass ℝ A] in
+omit [StarModule ℂ A] [SelfAdjointDecompose A] in
 /-- The transcript event computes the successful mismatch of the actual pasted measurement
 at a fixed tuple of distinct slice locations. -/
 theorem pastedLineMismatch_eq_successfulMismatch [Fintype F] [DecidableEq F] {k : ℕ}
@@ -214,7 +214,6 @@ theorem pastedLineMismatch_eq_successfulMismatch [Fintype F] [DecidableEq F] {k 
       z ≠ lineValue b t)
   exact exists_successful_ne _ _ _
 
-omit [NonnegSpectrumClass ℝ A] in
 /-- The contribution of a selected transcript coordinate to vertical-line inconsistency
 is at most its isolated mismatch probability plus the disturbance of its prefix. -/
 theorem sequentialSliceLineMismatch_le
@@ -228,7 +227,6 @@ theorem sequentialSliceLineMismatch_le
   exact S.sequential_event_le hM x i u (fun a b =>
     ∃ q, a = some q ∧ eval u q.val ≠ lineValue b (x i))
 
-omit [NonnegSpectrumClass ℝ A] in
 /-- The average sequential mismatch is controlled by the isolated mismatch and the
 mean squared prefix commutator norm. -/
 theorem average_sequentialSliceLineMismatch_le [Fintype F]
@@ -243,7 +241,6 @@ theorem average_sequentialSliceLineMismatch_le [Fintype F]
   exact S.average_sequential_event_le hM i
     (fun t u a b => ∃ q, a = some q ∧ eval u q.val ≠ lineValue b t)
 
-omit [NonnegSpectrumClass ℝ A] in
 /-- The pasted vertical-line comparison in terms of the isolated slice error and
 the commutator defects of the sequential measurements. The birthday term accounts
 for the use of distinct slice locations in the pasted readout. -/
@@ -266,7 +263,6 @@ theorem average_sequential_pastedLineMismatch_le [Fintype F] (k : ℕ) [Nonempty
     average_sequentialSliceLineMismatch_le S hM i lineValue).trans_eq ?_) _
   simp only [sum_add_distrib, sum_const, card_univ, Fintype.card_fin, nsmul_eq_mul]
 
-omit [NonnegSpectrumClass ℝ A] in
 /-- Vertical-line mismatch for the pasted measurement in terms of the isolated mismatch,
 pairwise commutators and strong self-consistency of the slice measurements. -/
 theorem average_pastedLineMismatch_le_of_pairwise [Fintype F] (k : ℕ) [Nonempty (Fin k ↪ F)]

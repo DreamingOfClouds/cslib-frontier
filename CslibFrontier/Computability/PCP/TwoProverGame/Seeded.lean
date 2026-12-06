@@ -65,13 +65,12 @@ section Commuting
 
 variable {𝒜 : Type*} [Fintype A] [Fintype B] [Ring 𝒜] [StarRing 𝒜] [PartialOrder 𝒜]
   [StarOrderedRing 𝒜] [Algebra ℂ 𝒜] [TopologicalSpace 𝒜]
-  [ContinuousFunctionalCalculus ℝ 𝒜 IsSelfAdjoint] [NonnegSpectrumClass ℝ 𝒜]
+  [ContinuousFunctionalCalculus ℝ 𝒜 IsSelfAdjoint]
 
 /-- The probability that the commuting-operator strategy `S` wins `G`. -/
 noncomputable def commutingWinProb (S : CommutingStrategy X Y A B 𝒜) : ℝ :=
   G.answersWinProb S.answers
 
-omit [NonnegSpectrumClass ℝ 𝒜] in
 /-- The winning probability of a commuting-operator strategy:
 `∑_r Pr[r] ∑_{a,b} [accepts r a b] Re φ(P_x^a Q_y^b)` with `(x, y) = query r`. -/
 theorem commutingWinProb_eq_sum [Fintype R] [∀ r a b, Decidable (G.accepts r a b)]
@@ -81,7 +80,6 @@ theorem commutingWinProb_eq_sum [Fintype R] [∀ r a b, Decidable (G.accepts r a
   rw [commutingWinProb, answersWinProb_eq_sum]
   simp only [S.answers_apply, ENNReal.toReal_ofReal (S.prob_nonneg _ _ _ _)]
 
-omit [NonnegSpectrumClass ℝ 𝒜] in
 /-- With a uniform private seed, the winning probability is the average of the conditional
 acceptance probabilities. -/
 theorem commutingWinProb_eq_expect_of_uniform [Fintype R] [Nonempty R]
@@ -93,7 +91,6 @@ theorem commutingWinProb_eq_expect_of_uniform [Fintype R] [Nonempty R]
   simp only [h, Cslib.Probability.PMF.uniformOfFintype_apply, ENNReal.toReal_inv,
     ENNReal.toReal_natCast]
 
-omit [NonnegSpectrumClass ℝ 𝒜] in
 /-- Rejection at a specified private seed is the sum of the probability of every rejected
 answer pair on that seed's questions. -/
 theorem one_sub_commutingWinProb_pure_seed (r : R)

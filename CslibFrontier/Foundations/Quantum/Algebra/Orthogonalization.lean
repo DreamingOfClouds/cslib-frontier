@@ -46,9 +46,7 @@ open Finset
 
 variable {α A : Type*} [Fintype α] [Ring A] [StarRing A] [PartialOrder A] [StarOrderedRing A]
   [Algebra ℂ A] [TopologicalSpace A] [ContinuousFunctionalCalculus ℝ A IsSelfAdjoint]
-  [NonnegSpectrumClass ℝ A]
 
-omit [NonnegSpectrumClass ℝ A] in
 /-- `x (1 - x) ≥ 0` sandwiched by a commuting `0 ≤ c`. -/
 private theorem nonneg_mul_sub_mul_self {c x : A} (hc : 0 ≤ c) (hx0 : 0 ≤ x) (hx1 : x ≤ 1)
     (hcx : Commute c x) : 0 ≤ c * (x - x * x) :=
@@ -64,7 +62,6 @@ variable [StarModule ℂ A] [SelfAdjointDecompose A]
 
 namespace Measurement
 
-omit [NonnegSpectrumClass ℝ A] in
 /-- **The orthogonalization estimate** [de la Salle, §3][delaSalle2022]: given projections `q_a`
 commuting with the effects `a_a` of a measurement, a projective measurement `p` and `0 ≤ h ≤ 1`
 with `h² = ∑_a q_a a_a`, `h p_a h = q_a a_a` and `φ(∑_a a_a²) ≤ φ(∑_a q_a a_a)`, the measurement is

@@ -31,10 +31,9 @@ variable {A α β : Type*} [Fintype α] [Fintype β] [Ring A] [StarRing A] [Part
   [StarOrderedRing A] [Algebra ℂ A] [StarModule ℂ A] [SelfAdjointDecompose A]
   [TopologicalSpace A] [T2Space A] [IsSemitopologicalRing A]
   [ContinuousFunctionalCalculus ℝ A IsSelfAdjoint]
-  [NonnegSpectrumClass ℝ A]
 
 omit [Fintype α] [Fintype β] [TopologicalSpace A] [T2Space A] [IsSemitopologicalRing A]
-  [ContinuousFunctionalCalculus ℝ A IsSelfAdjoint] [NonnegSpectrumClass ℝ A] in
+  [ContinuousFunctionalCalculus ℝ A IsSelfAdjoint] in
 private theorem sum_abs_re_apply_star_mul_le {γ : Type*} [Fintype γ] (φ : AlgState A)
     (u v : γ → A) :
     (∑ i, |(φ (star (u i) * v i)).re|) ≤
@@ -42,7 +41,6 @@ private theorem sum_abs_re_apply_star_mul_le {γ : Type*} [Fintype γ] (φ : Alg
   (sum_le_sum fun i _ => (Complex.abs_re_le_norm _).trans (φ.norm_apply_star_mul_le (u i) (v i)))
     |>.trans (Real.sum_mul_le_sqrt_mul_sqrt _ _ _)
 
-omit [NonnegSpectrumClass ℝ A] in
 /-- Cauchy–Schwarz for a sum of coefficients weighted by the effects of a measurement. -/
 private theorem sum_abs_re_apply_star_mul_effect_mul_le (φ : AlgState A) (M : Measurement β A)
     (u v : α → A) :
@@ -69,7 +67,6 @@ private theorem sum_abs_re_apply_star_mul_effect_mul_le (φ : AlgState A) (M : M
   simpa only [hcoeff] using
     sum_abs_re_apply_star_mul_le φ (fun p : α × β => R p.2 * u p.1) (fun p => R p.2 * v p.1)
 
-omit [NonnegSpectrumClass ℝ A] in
 /-- Replacing the operators on both sides of a measurement changes the resulting weights
 by at most the state-norm distance of the replacement times the sum of the two norms. -/
 private theorem sum_abs_re_apply_conjugation_sub_le (φ : AlgState A) (M : Measurement β A)
@@ -100,13 +97,12 @@ private theorem sum_abs_re_apply_conjugation_sub_le (φ : AlgState A) (M : Measu
       exact add_le_add (M.sum_abs_re_apply_star_mul_effect_mul_le φ u w)
         (M.sum_abs_re_apply_star_mul_effect_mul_le φ w v)
 
-omit [T2Space A] [IsSemitopologicalRing A] [NonnegSpectrumClass ℝ A] in
+omit [T2Space A] [IsSemitopologicalRing A] in
 private theorem sum_effect_norm_sq_le_one (φ : AlgState A) (P : Measurement α A) :
     (∑ a, φ.norm (P.effect a) ^ 2) ≤ 1 := by
   have h (a : α) := (P.nonneg a).isSelfAdjoint.star_eq
   simpa only [AlgState.norm_sq, h] using sum_re_effect_sq_le_one φ P
 
-omit [NonnegSpectrumClass ℝ A] in
 /-- Replacing one measurement inside a quadratic expression changes its weights by at
 most twice the state-dependent distance between the two families of effects. -/
 private theorem sum_abs_re_apply_effect_conjugation_sub_le (φ : AlgState A) (M : Measurement β A)
@@ -125,7 +121,6 @@ private theorem sum_abs_re_apply_effect_conjugation_sub_le (φ : AlgState A) (M 
     (Real.sqrt_le_sqrt (sum_effect_norm_sq_le_one φ P))
     (Real.sqrt_le_sqrt (sum_effect_norm_sq_le_one φ Q))
 
-omit [NonnegSpectrumClass ℝ A] in
 /-- A projective measurement commuting with `M` can be moved to the same side as `M`
 with an error controlled by its distance from the replacement. -/
 theorem sum_abs_re_apply_effect_mul_sub_conjugation_le (φ : AlgState A)
@@ -139,7 +134,7 @@ theorem sum_abs_re_apply_effect_mul_sub_conjugation_le (φ : AlgState A)
     rw [mul_assoc, (hcomm a b).symm.eq, ← mul_assoc, hP a]
   simpa only [h] using M.sum_abs_re_apply_effect_conjugation_sub_le φ P Q
 
-omit [T2Space A] [IsSemitopologicalRing A] [NonnegSpectrumClass ℝ A] in
+omit [T2Space A] [IsSemitopologicalRing A] in
 /-- If the projectors of `M` commute with the state in the trace pairing, changing a
 projective second measurement changes the joint weights by at most twice its
 state-dependent distance. The other two measurements may act on the same algebra as `M`. -/
@@ -190,7 +185,6 @@ private theorem sum_abs_re_apply_mul_sub_mul_le_of_central (φ : AlgState A)
         (Real.sqrt_le_sqrt (sum_effect_norm_sq_le_one φ P))
         (Real.sqrt_le_sqrt (sum_effect_norm_sq_le_one φ Q))
 
-omit [NonnegSpectrumClass ℝ A] in
 /-- Sequential weights are close to the product weights of two projective measurements
 when the first replacement commutes with the state in the trace pairing. -/
 theorem sum_abs_re_apply_conjugation_sub_mul_le_of_central (φ : AlgState A)

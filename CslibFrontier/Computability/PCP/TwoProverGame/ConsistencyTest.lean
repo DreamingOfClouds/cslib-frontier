@@ -90,9 +90,8 @@ private theorem CommutingStrategy.sum_ite_prob_eq_agreement (S : CommutingStrate
 namespace SeededGame
 
 variable [Fintype R] [StarModule ℂ 𝒜] [SelfAdjointDecompose 𝒜] [TopologicalSpace 𝒜]
-  [ContinuousFunctionalCalculus ℝ 𝒜 IsSelfAdjoint] [NonnegSpectrumClass ℝ 𝒜]
+  [ContinuousFunctionalCalculus ℝ 𝒜 IsSelfAdjoint]
 
-omit [NonnegSpectrumClass ℝ 𝒜] in
 /-- The seed-weighted squared distance of the decoded observables is at most four times the
 probability that the verifier rejects. The estimate applies also to nonprojective measurements. -/
 theorem sum_norm_sub_sq_le_of_bitAgreement (seed : PMF R) (query : R → X × Y)
@@ -118,7 +117,6 @@ theorem sum_norm_sub_sq_le_of_bitAgreement (seed : PMF R) (query : R → X × Y)
       ((S.bob (query r).2).map (decodeBob r)) (h r)).trans_eq (by ring)
   linarith
 
-omit [NonnegSpectrumClass ℝ 𝒜] in
 /-- If every accepted answer pair has equal decoded bits, the same squared-distance bound
 holds with the original verifier's rejection probability. The verifier may also reject
 some agreeing answers, for example when an answer has the wrong tag. -/
@@ -179,9 +177,8 @@ special-question player returns one. The verifier checks the first bit for the X
     (fun p => (question p, question p)) (fun p => (question p).checkedBit) (fun _ => id)
 
 variable {ι} [StarModule ℂ 𝒜] [SelfAdjointDecompose 𝒜] [TopologicalSpace 𝒜]
-  [ContinuousFunctionalCalculus ℝ 𝒜 IsSelfAdjoint] [NonnegSpectrumClass ℝ 𝒜]
+  [ContinuousFunctionalCalculus ℝ 𝒜 IsSelfAdjoint]
 
-omit [NonnegSpectrumClass ℝ 𝒜] in
 /-- In the matched-basis special-question rounds, the conditional average squared distance
 between the checked pair marginal and the special-question observable is at most four times
 the rejection probability. This is a step toward the special-question estimates in

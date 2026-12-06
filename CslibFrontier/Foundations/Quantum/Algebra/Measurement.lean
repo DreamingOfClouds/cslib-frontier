@@ -228,9 +228,7 @@ theorem observable_mul_self {M : Measurement Bool A} (hM : M.IsProjective) :
       abel
 
 variable [TopologicalSpace A] [Algebra ℝ A] [ContinuousFunctionalCalculus ℝ A IsSelfAdjoint]
-  [NonnegSpectrumClass ℝ A]
 
-omit [NonnegSpectrumClass ℝ A] in
 /-- The observable of a two-outcome measurement is a contraction, `O⋆O ≤ 1`. -/
 theorem star_observable_mul_self_le_one (M : Measurement Bool A) :
     star M.observable * M.observable ≤ 1 := by

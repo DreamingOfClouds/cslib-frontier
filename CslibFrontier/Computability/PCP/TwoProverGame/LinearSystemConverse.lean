@@ -79,9 +79,7 @@ namespace TwoProverGame
 variable {X Y A B 𝒜 : Type*} [Finite X] [Finite Y] [Fintype A] [Fintype B]
   (G : TwoProverGame X Y A B) [Ring 𝒜] [StarRing 𝒜] [PartialOrder 𝒜] [StarOrderedRing 𝒜]
   [Algebra ℂ 𝒜] [TopologicalSpace 𝒜] [ContinuousFunctionalCalculus ℝ 𝒜 IsSelfAdjoint]
-  [NonnegSpectrumClass ℝ 𝒜]
 
-omit [NonnegSpectrumClass ℝ 𝒜] in
 /-- A strategy that wins with certainty wins every question of positive probability with
 certainty. -/
 theorem sum_accepts_eq_one_of_commutingWinProb_eq_one
@@ -113,7 +111,6 @@ theorem sum_accepts_eq_one_of_commutingWinProb_eq_one
     (ENNReal.toReal_ne_zero.mpr ⟨hq, PMF.apply_ne_top _ _⟩)
   linarith
 
-omit [NonnegSpectrumClass ℝ 𝒜] in
 /-- A strategy that wins with certainty never gives a rejected answer to a question of positive
 probability. -/
 theorem commutingProb_eq_zero_of_not_accepts {S : CommutingStrategy X Y A B 𝒜}

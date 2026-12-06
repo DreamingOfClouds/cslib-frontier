@@ -79,12 +79,10 @@ section Score
 
 variable [Ring A] [PartialOrder A] [StarRing A] [StarOrderedRing A] [Algebra ℂ A]
   [TopologicalSpace A] [ContinuousFunctionalCalculus ℝ A IsSelfAdjoint]
-  [NonnegSpectrumClass ℝ A]
 
 local notation "Q" => Question F (n + 1)
 local notation "Ans" => Answer F (n + 1)
 
-omit [NonnegSpectrumClass ℝ A] in
 /-- Point-first agreement of the decoded responses for a fixed vertical test. -/
 theorem acceptScore_le_verticalAgreement (S : CommutingStrategy Q Q Ans Ans A)
     (d : ℕ) (u : Point F n) (t : F) :
@@ -95,7 +93,6 @@ theorem acceptScore_le_verticalAgreement (S : CommutingStrategy Q Q Ans Ans A)
   exact acceptScore_le_decodedAgreement S d _ _ _ _ fun a b h =>
     (decodeVertical_agrees u t ((accepts_point_axis_iff d _ _ a b).mp h)).symm
 
-omit [NonnegSpectrumClass ℝ A] in
 /-- The average decoded vertical disagreement with Alice receiving the point is at most
 twice the ambient dimension times the original axis-branch loss. The factor two
 accounts for conditioning on the assignment of the two roles. -/
@@ -121,7 +118,6 @@ section Norm
 
 variable [StarModule ℂ A] [SelfAdjointDecompose A]
 
-omit [NonnegSpectrumClass ℝ A] in
 /-- The distance between the two point answers is controlled by the consistency branch. -/
 theorem decodedPoint_stateDist_le (S : CommutingStrategy Q Q Ans Ans A) (d : ℕ) :
     (𝔼 u : Point F (n + 1), ∑ a,
@@ -151,7 +147,6 @@ theorem decodedPoint_stateDist_le (S : CommutingStrategy Q Q Ans Ans A) (d : ℕ
       expect_le_expect fun u _ => hpt u
     _ = _ := by simp only [← Finset.mul_expect, expect_sub_distrib, Fintype.expect_const]
 
-omit [NonnegSpectrumClass ℝ A] in
 private theorem vertical_stateDist_le (S : CommutingStrategy Q Q Ans Ans A) (d : ℕ) :
     (𝔼 u : Point F n, 𝔼 t : F, ∑ a, S.state.norm
       ((decodedPoint S.alice (Fin.snoc u t)).effect a -
@@ -174,7 +169,6 @@ private theorem vertical_stateDist_le (S : CommutingStrategy Q Q Ans Ans A) (d :
     _ = 2 * (𝔼 u : Point F n, 𝔼 t : F, loss u t) := by simp only [← Finset.mul_expect]
     _ ≤ _ := by linarith [verticalDisagreement_le S d]
 
-omit [NonnegSpectrumClass ℝ A] in
 /-- Bob's decoded point and vertical-line measurements have squared state distance controlled
 by the consistency and axis losses. This is the same-side comparison used in Equation (112). -/
 theorem bob_vertical_stateDist_le (S : CommutingStrategy Q Q Ans Ans A) (d : ℕ) :
@@ -206,7 +200,6 @@ theorem bob_vertical_stateDist_le (S : CommutingStrategy Q Q Ans Ans A) (d : ℕ
       dsimp only [point, line]
       linarith [decodedPoint_stateDist_le S d, vertical_stateDist_le S d]
 
-omit [NonnegSpectrumClass ℝ A] in
 /-- The average successful mismatch changes by at most the square root of the
 same-side state-distance bound when comparing to the decoded vertical line or point.
 This gives the measurement transfers used in Equations (113)–(114). -/
@@ -245,7 +238,6 @@ theorem successfulMismatch_vertical_abs_sub_le (S : CommutingStrategy Q Q Ans An
     sub_le_iff_le_add'.mpr (transfer fun _ _ => sum_congr rfl fun _ _ => by
       rw [S.state.norm_sub_comm])⟩
 
-omit [NonnegSpectrumClass ℝ A] in
 /-- Transfer agreement of the successful slice measurements from Bob's point answers
 to his vertical-line answers. The initial mismatch may be any bound supplied by the
 slice construction. This is the comparison of Equation (113). -/

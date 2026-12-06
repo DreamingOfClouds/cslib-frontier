@@ -48,9 +48,8 @@ variable {F A : Type*} {m : ℕ}
 variable [Field F] [Fintype F] [DecidableEq F]
   [Ring A] [PartialOrder A] [IsOrderedAddMonoid A] [Algebra ℂ A]
   [StarRing A] [StarOrderedRing A] [TopologicalSpace A]
-  [ContinuousFunctionalCalculus ℝ A IsSelfAdjoint] [NonnegSpectrumClass ℝ A]
+  [ContinuousFunctionalCalculus ℝ A IsSelfAdjoint]
 
-omit [NonnegSpectrumClass ℝ A] in
 /-- Restricting to a uniform last coordinate costs at most the ratio of the
 ambient and slice dimensions in the mean axis rejection probability. -/
 theorem average_slice_axis_loss_le {n : ℕ}
@@ -65,7 +64,6 @@ theorem average_slice_axis_loss_le {n : ℕ}
   simpa using
     commutingBranchLoss_restrict_le n d D .axis S
 
-omit [NonnegSpectrumClass ℝ A] in
 /-- A shared point sampled in a uniform slice is a uniform ambient point. -/
 theorem average_slice_consistency_loss_le {n : ℕ}
     (S : CommutingStrategy (Question F (n + 2)) (Question F (n + 2))
@@ -77,7 +75,6 @@ theorem average_slice_consistency_loss_le {n : ℕ}
   simpa using
     commutingBranchLoss_restrict_le n d D .consistency S
 
-omit [NonnegSpectrumClass ℝ A] in
 /-- Restricting to a uniform slice discards only the longest diagonal prefix.
 The diagonal degree cutoff is held fixed on both sides of the bound. -/
 theorem average_slice_diagonal_loss_le {n : ℕ}
@@ -103,7 +100,7 @@ private theorem decodePoint_comp_restrictAnswer (t : F) :
     simp only [Function.comp_apply, hb, decodePoint_inr]
 
 omit [StarRing A] [StarOrderedRing A] [TopologicalSpace A]
-  [ContinuousFunctionalCalculus ℝ A IsSelfAdjoint] [NonnegSpectrumClass ℝ A] in
+  [ContinuousFunctionalCalculus ℝ A IsSelfAdjoint] in
 /-- The decoded point measurement of a slice is the ambient point measurement
 at the appended coordinate. -/
 theorem decodedPoint_restrictSlice

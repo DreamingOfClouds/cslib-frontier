@@ -135,9 +135,8 @@ theorem weighted_rejection_pauliBraidingMatchedGame_le [Finite Q]
 
 variable [Fintype A] [Ring 𝒜] [StarRing 𝒜] [PartialOrder 𝒜] [StarOrderedRing 𝒜]
   [Algebra ℂ 𝒜] [StarModule ℂ 𝒜] [SelfAdjointDecompose 𝒜] [TopologicalSpace 𝒜]
-  [ContinuousFunctionalCalculus ℝ 𝒜 IsSelfAdjoint] [NonnegSpectrumClass ℝ 𝒜]
+  [ContinuousFunctionalCalculus ℝ 𝒜 IsSelfAdjoint]
 
-omit [NonnegSpectrumClass ℝ 𝒜] in
 /-- Rejection in the consistency branch bounds the mean squared distance of the
 two same-basis observables that decode the shared string. In the decoded measurements a malformed
 answer is read as `false`. The verifier itself rejects such an answer. -/
@@ -169,7 +168,6 @@ theorem sum_norm_sub_sq_le_of_pauliBraidingSameBasisGame
   dsimp only [SeededGame.commutingWinProb]
   linarith [rejection_pauliBraidingSameBasisGame_le G special decode swapRoles basis S.answers]
 
-omit [NonnegSpectrumClass ℝ 𝒜] in
 /-- Rejection in the consistency branch bounds the mean squared distance between the decoded
 basis marginal and special observable, weighted by the probability of the matching question. -/
 theorem weighted_sum_norm_sub_sq_le_of_pauliBraidingMatchedGame [Finite Q]
@@ -212,7 +210,7 @@ abbrev pauliBraidingBasisBitMeasurement
     (basis : Bool) (checked dummy : Fin n → Bool) : 𝒜 :=
   (pauliBraidingBasisBitMeasurement measure basis checked dummy).observable
 
-omit [Nonempty (Fin n)] [StarModule ℂ 𝒜] [SelfAdjointDecompose 𝒜] [NonnegSpectrumClass ℝ 𝒜] in
+omit [Nonempty (Fin n)] [StarModule ℂ 𝒜] [SelfAdjointDecompose 𝒜] in
 /-- Averaging the binary consistency observable over the dummy gives a contraction. -/
 theorem star_pauliBraidingBasisObservable_average_mul_self_le_one
     [Module ℚ≥0 𝒜] [PosSMulMono ℚ≥0 𝒜]
@@ -233,7 +231,7 @@ private theorem oddExpect_expect_eq_dens_mul (f : (Fin n → Bool) → (Fin n �
   rw [oddExpect_eq_dens_mul_expect, Fintype.expect_prod_type]
 
 omit [Nonempty (Fin n)] [Fintype A] [TopologicalSpace 𝒜]
-  [ContinuousFunctionalCalculus ℝ 𝒜 IsSelfAdjoint] [NonnegSpectrumClass ℝ 𝒜] in
+  [ContinuousFunctionalCalculus ℝ 𝒜 IsSelfAdjoint] in
 /-- On nonzero checked strings, both role assignments of the same-basis round control
 the distance between the two observables averaged over unrestricted dummies. The right
 side uses masked odd-pair averages. The left side is a uniform average with zero masked. -/
@@ -260,7 +258,6 @@ theorem expect_norm_averaged_sub_sq_nonzero_le [Module ℚ≥0 𝒜]
     (le_of_eq (dens_oddFiber hx).symm) (a x) (b x)
   linarith
 
-omit [NonnegSpectrumClass ℝ 𝒜] in
 private theorem oddExpect_pauliBraidingRoundDistances_le
     (G : TwoProverGame Q Q A A) (special : Bool → Q) (decode : Bool → A → Bool)
     (basis : Bool)
@@ -298,7 +295,6 @@ private theorem oddExpect_pauliBraidingRoundDistances_le
       ((oddExpect_expect_eq_dens_mul _).trans_le (hmul false)),
       (oddExpect_swap _).symm.trans_le ((oddExpect_expect_eq_dens_mul _).trans_le (hmul true))⟩
 
-omit [NonnegSpectrumClass ℝ 𝒜] in
 /-- The combined verifier's consistency rejection controls the uniform average of the
 squared distance of the two averaged basis observables over the nonzero strings. The
 omitted zero term has weight `1 / 2^n` in the full uniform average. -/
@@ -317,7 +313,6 @@ theorem expect_norm_pauliBraidingBasisObservable_sub_sq_nonzero_le [Module ℚ�
   refine (expect_norm_averaged_sub_sq_nonzero_le S.state a b).trans ?_
   linarith only [hforward, hreverse]
 
-omit [NonnegSpectrumClass ℝ 𝒜] in
 /-- In the checked-string coordinate order, the same-basis estimates bound how much
 the first logical player's decoded observable changes as its dummy varies, on odd pairs. -/
 theorem oddExpect_norm_pauliBraidingBasisObservable_sub_average_sq_le [Module ℚ≥0 𝒜]
@@ -368,7 +363,6 @@ theorem oddExpect_norm_pauliBraidingBasisObservable_sub_average_sq_le [Module �
   ((measure (.anticommutation true question p)).map
     (Sum.elim (fun _ : Bool × Bool => false) decode)).observable
 
-omit [NonnegSpectrumClass ℝ 𝒜] in
 /-- The averaged basis observable of the first logical player is close to the other
 player's matched special observable on odd pairs. The estimate carries the marginal
 question mass, so it applies even when that mass is zero. -/
@@ -422,7 +416,6 @@ theorem weighted_expect_norm_pauliBraidingAverage_sub_special_sq_le [Module ℚ�
   linarith only [hscaled, mul_le_mul_of_nonneg_left hvar hmass,
     mul_le_mul_of_nonneg_left hlocal hdensity]
 
-omit [NonnegSpectrumClass ℝ 𝒜] in
 /-- In the full uniform average, the distance at zero is the only additional term.
 The odd-pair consistency branch controls the remaining contribution. -/
 theorem expect_norm_pauliBraidingBasisObservable_sub_sq_le_add_zero [Module ℚ≥0 𝒜]

@@ -46,12 +46,10 @@ section Soundness
 
 variable {𝒜 : Type*} [Ring 𝒜] [StarRing 𝒜] [PartialOrder 𝒜] [StarOrderedRing 𝒜] [Algebra ℂ 𝒜]
   [TopologicalSpace 𝒜] [ContinuousFunctionalCalculus ℝ 𝒜 IsSelfAdjoint]
-  [NonnegSpectrumClass ℝ 𝒜]
 
 local notation "Q" => Question F 1
 local notation "Ans" => Answer F 1
 
-omit [NonnegSpectrumClass ℝ 𝒜] in
 /-- In one coordinate the axis score averages the two roles on the unique line. -/
 theorem axisScore_one_eq_expect (S : CommutingStrategy Q Q Ans Ans 𝒜) (d : ℕ) :
     (branchGame (F := F) 0 d .axis).commutingWinProb S =
@@ -61,7 +59,6 @@ theorem axisScore_one_eq_expect (S : CommutingStrategy Q Q Ans Ans 𝒜) (d : �
   have h (u : Point F (0 + 1)) (i : Fin (0 + 1)) := linePoints_single_eq_univ u i
   simp only [axisScoreAt, h, Fintype.expect_const]
 
-omit [NonnegSpectrumClass ℝ 𝒜] in
 /-- Decoding the point and evaluating the decoded line answer preserves accepted pairs. -/
 theorem acceptScore_one_le_pointAgreement
     (S : CommutingStrategy Q Q Ans Ans 𝒜) (d : ℕ) (u : Point F 1) :
@@ -72,7 +69,6 @@ theorem acceptScore_one_le_pointAgreement
   exact acceptScore_le_decodedAgreement S d _ _ _ _ fun a b h =>
     (decodePolynomial_agrees ((accepts_point_axis_iff d univ u a b).mp h)).symm
 
-omit [NonnegSpectrumClass ℝ 𝒜] in
 private theorem axisScore_one (S : CommutingStrategy Q Q Ans Ans 𝒜) (d : ℕ) :
     (branchGame (F := F) 0 d .axis).commutingWinProb S =
       ∑ u, (uniformOfFintype (Point F 1) u).toReal *
@@ -82,7 +78,6 @@ private theorem axisScore_one (S : CommutingStrategy Q Q Ans Ans 𝒜) (d : ℕ)
   simp only [Fintype.expect_eq_sum_div_card, Cslib.Probability.PMF.uniformOfFintype_apply,
     ENNReal.toReal_inv, ENNReal.toReal_natCast, inv_mul_eq_div, sum_div]
 
-omit [NonnegSpectrumClass ℝ 𝒜] in
 /-- One-coordinate extraction. Each player's measurement on the unique axis-parallel line
 gives a global degree-bounded polynomial measurement. Evaluating it at the other player's
 point is at least as consistent, on average over the uniform point and the two roles, as

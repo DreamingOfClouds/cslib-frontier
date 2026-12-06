@@ -42,13 +42,11 @@ variable {A X Y α β : Type*} [Fintype α] [Fintype β] [Ring A] [StarRing A] [
     Measurement.sequentialProjective_commute _ _ _ (fun j a => S.commute (xs j) y a b) g
 
 variable [TopologicalSpace A] [ContinuousFunctionalCalculus ℝ A IsSelfAdjoint]
-  [NonnegSpectrumClass ℝ A]
 
 private noncomputable def eventWeight (B : Measurement β A) (p : α → β → Prop) (a : α) : A := by
   classical
   exact ∑ b with p a b, B.effect b
 
-omit [NonnegSpectrumClass ℝ A] in
 private theorem event_prob_eq (S : CommutingStrategy X Y α β A) (x : X) (y : Y)
     (p : α → β → Prop) :
     ((S.answers x y).toOuterMeasure {ab | p ab.1 ab.2}).toReal =
@@ -64,7 +62,6 @@ private theorem event_prob_eq (S : CommutingStrategy X Y α β A) (x : X) (y : Y
 
 variable [StarModule ℂ A] [SelfAdjointDecompose A]
 
-omit [NonnegSpectrumClass ℝ A] in
 /-- Compare an event testing coordinate `i` of Alice's transcript and Bob's answer
 with the same event when only the `i`-th question is asked. -/
 theorem sequential_event_le (S : CommutingStrategy X Y α β A) {k : ℕ}
@@ -97,7 +94,6 @@ theorem sequential_event_le (S : CommutingStrategy X Y α β A) {k : ℕ}
   · intro j b a
     exact (Commute.sum_left _ _ _ fun q _ => (S.commute (xs j) y b q).symm).symm
 
-omit [NonnegSpectrumClass ℝ A] in
 /-- Under independent uniform questions, the average transcript error is bounded by
 the isolated error plus twice the square root of the average prefix defect. -/
 theorem average_sequential_event_le [Fintype X] [Nonempty X] [Fintype Y] [Nonempty Y]

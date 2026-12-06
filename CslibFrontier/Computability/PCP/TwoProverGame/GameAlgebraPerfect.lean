@@ -55,9 +55,8 @@ theorem IsPerfectCommuting.isSynchronous {S : CommutingStrategy X X A A B}
   fun x a b hab => h x x a b (hG x a b hab)
 
 variable [StarRing B] [StarOrderedRing B] [TopologicalSpace B]
-  [ContinuousFunctionalCalculus ℝ B IsSelfAdjoint] [NonnegSpectrumClass ℝ B]
+  [ContinuousFunctionalCalculus ℝ B IsSelfAdjoint]
 
-omit [NonnegSpectrumClass ℝ B] in
 private theorem sampled_perfect_iff (S : CommutingStrategy X X A A B) :
     G.commutingWinProb S = 1 ↔
       ∀ x y, (x, y) ∈ G.questions.support →
@@ -75,13 +74,11 @@ private theorem sampled_perfect_iff (S : CommutingStrategy X X A A B) :
   rintro h _ ⟨x, y, hxy, a, b, hab, rfl⟩
   exact by_contra fun hr => hab (h x y hxy a b hr).le
 
-omit [NonnegSpectrumClass ℝ B] in
 /-- Pointwise perfection implies winning with probability one for any question distribution. -/
 theorem IsPerfectCommuting.commutingWinProb_eq_one {S : CommutingStrategy X X A A B}
     (h : G.IsPerfectCommuting S) : G.commutingWinProb S = 1 :=
   (G.sampled_perfect_iff S).mpr fun x y _ => h x y
 
-omit [NonnegSpectrumClass ℝ B] in
 /-- With full support, winning with probability one is equivalent to pointwise perfection. -/
 theorem commutingWinProb_eq_one_iff_isPerfectCommuting (S : CommutingStrategy X X A A B)
     (hfull : ∀ x y, (x, y) ∈ G.questions.support) :

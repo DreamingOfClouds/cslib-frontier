@@ -140,9 +140,8 @@ private theorem symmetricLinearityRound_eq
   · rfl
 
 variable [StarRing 𝒜] [StarOrderedRing 𝒜] [TopologicalSpace 𝒜]
-  [ContinuousFunctionalCalculus ℝ 𝒜 IsSelfAdjoint] [NonnegSpectrumClass ℝ 𝒜]
+  [ContinuousFunctionalCalculus ℝ 𝒜 IsSelfAdjoint]
 
-omit [NonnegSpectrumClass ℝ 𝒜] in
 /-- The symmetric verifier's score is the mean of the two asymmetric scores, one for each
 assignment of the point and pair roles. -/
 theorem commutingWinProb_symmetricLinearityGame

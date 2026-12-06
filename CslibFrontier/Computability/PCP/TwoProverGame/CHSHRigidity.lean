@@ -77,9 +77,8 @@ theorem re_chshExpr (S : CommutingStrategy X Y Bool Bool 𝒜) (x₀ x₁ : X) (
   simp only [AlgState.chshExpr, correlation, map_add, map_sub, Complex.add_re, Complex.sub_re]
 
 variable [StarRing 𝒜] [StarOrderedRing 𝒜] [StarModule ℂ 𝒜] [SelfAdjointDecompose 𝒜]
-  [TopologicalSpace 𝒜] [ContinuousFunctionalCalculus ℝ 𝒜 IsSelfAdjoint] [NonnegSpectrumClass ℝ 𝒜]
+  [TopologicalSpace 𝒜] [ContinuousFunctionalCalculus ℝ 𝒜 IsSelfAdjoint]
 
-omit [NonnegSpectrumClass ℝ 𝒜] in
 /-- **Rigidity of CHSH**: a commuting-operator strategy that wins CHSH with probability at least
 `cos²(π/8) - ε` has nearly anticommuting observables for Alice,
 `‖A₀A₁ + A₁A₀‖_φ ≤ chshRigidityError ε`. -/

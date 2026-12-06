@@ -99,9 +99,8 @@ section CFC
 
 variable [Ring 𝒜] [StarRing 𝒜] [PartialOrder 𝒜] [StarOrderedRing 𝒜] [Algebra ℂ 𝒜]
   [TopologicalSpace 𝒜] [ContinuousFunctionalCalculus ℝ 𝒜 IsSelfAdjoint]
-  [NonnegSpectrumClass ℝ 𝒜] [IsOrderedAddMonoid 𝒜]
+  [IsOrderedAddMonoid 𝒜]
 
-omit [NonnegSpectrumClass ℝ 𝒜] in
 theorem restrictStrategy_answers (x : F)
     (S : CommutingStrategy (Question F (m + 1)) (Question F (m + 1))
       (Answer F (m + 1)) (Answer F (m + 1)) 𝒜) :
@@ -110,7 +109,6 @@ theorem restrictStrategy_answers (x : F)
   unfold restrictStrategy restrictAnswerLaw
   exact S.answers_relabel _ _ _ _ q₁ q₂
 
-omit [NonnegSpectrumClass ℝ 𝒜] in
 /-- The slice strategies have average consistency loss at most the original consistency
 loss. Their average axis and diagonal losses are at most `(n + 2) / (n + 1)` times the
 respective original losses, with both degree caps fixed. -/
