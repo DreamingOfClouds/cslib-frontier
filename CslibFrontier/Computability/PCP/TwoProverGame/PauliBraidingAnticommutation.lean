@@ -138,7 +138,7 @@ open scoped BigOperators Real
 variable [TopologicalSpace 𝒜] [ContinuousFunctionalCalculus ℝ 𝒜 IsSelfAdjoint]
   [NonnegSpectrumClass ℝ 𝒜] [Nonempty (Fin n)]
 
-omit [IsOrderedAddMonoid 𝒜] in
+omit [IsOrderedAddMonoid 𝒜] [NonnegSpectrumClass ℝ 𝒜] in
 /-- The anticommutation branch score is the uniform mean over physical role assignments
 and odd pairs of the original verifier's conditioned CHSH score. -/
 theorem commutingWinProb_pauliBraidingAnticommutation_eq_expect
@@ -203,7 +203,7 @@ theorem expect_chshDeficit_pauliBraiding_le (roles : Bool) :
   rw [← hdef, Fintype.expect_eq_sum_div_card (ι := Bool), Fintype.sum_bool, Fintype.card_bool]
   cases roles <;> push_cast <;> linarith [hnonneg false, hnonneg true]
 
-omit [IsOrderedAddMonoid 𝒜] [StarModule ℂ 𝒜] [SelfAdjointDecompose 𝒜] in
+omit [IsOrderedAddMonoid 𝒜] [StarModule ℂ 𝒜] [SelfAdjointDecompose 𝒜] [NonnegSpectrumClass ℝ 𝒜] in
 private theorem chsh_swap_score (S : CommutingStrategy Bool Bool Bool Bool 𝒜) :
     TwoProverGame.chsh.commutingWinProb S.swap = TwoProverGame.chsh.commutingWinProb S := by
   simp only [TwoProverGame.commutingWinProb_chsh, CommutingStrategy.correlation_eq,

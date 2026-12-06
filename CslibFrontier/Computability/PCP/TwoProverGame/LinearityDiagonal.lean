@@ -34,6 +34,7 @@ variable {X Y A B 𝒜 : Type*} [Fintype A] [Fintype B] [Ring 𝒜] [StarRing �
   [PartialOrder 𝒜] [StarOrderedRing 𝒜] [Algebra ℂ 𝒜] [TopologicalSpace 𝒜]
   [ContinuousFunctionalCalculus ℝ 𝒜 IsSelfAdjoint] [NonnegSpectrumClass ℝ 𝒜]
 
+omit [NonnegSpectrumClass ℝ 𝒜] in
 /-- On a diagonal round, rejection of the two coordinate checks and the parity check
 controls the probability of a true decoded answer at zero. The pair player's question
 and decoder are the same in all three checks. -/

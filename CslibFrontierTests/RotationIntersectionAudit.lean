@@ -38,8 +38,8 @@ run_cmd do
         decls := decls.push name
   unless modules == 2 && !decls.isEmpty do
     throwError "intersection audit: expected both owned modules and their stored declarations"
-  let checks ← liftCoreM <| Batteries.Linter.getChecks (slow := true) (runOnly := none) (runAlways := none)
-  let results ← liftCoreM <| Batteries.Linter.lintCore decls checks
+  let checks ← liftCoreM <| getChecks (slow := true) (runOnly := none) (runAlways := none)
+  let results ← liftCoreM <| lintCore decls checks
   for (linter, failures) in results do
     for (name, message) in failures.toList do
       throwError "intersection audit: {linter.name}: {name}: {message}"

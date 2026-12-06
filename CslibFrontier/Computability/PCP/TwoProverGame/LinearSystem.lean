@@ -233,6 +233,7 @@ theorem apply_effect_mul_effect_eq_zero (Y : V → 𝒜) (φ : AlgState 𝒜)
 variable [TopologicalSpace 𝒜] [ContinuousFunctionalCalculus ℝ 𝒜 IsSelfAdjoint]
   [NonnegSpectrumClass ℝ 𝒜] [Finite E]
 
+omit [NonnegSpectrumClass ℝ 𝒜] in
 /-- **Verification of a perfect strategy**: if Alice measures the equations jointly in an operator
 solution `X`, and Bob measures each variable by a supplied observable `Y_v` commuting with Alice's
 and agreeing perfectly with `X_v` in the supplied state, they win the game of the linear constraint

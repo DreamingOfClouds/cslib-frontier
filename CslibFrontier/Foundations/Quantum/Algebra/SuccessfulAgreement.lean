@@ -104,6 +104,7 @@ variable [StarRing A] [StarOrderedRing A] [TopologicalSpace A]
   [ContinuousFunctionalCalculus ℝ A IsSelfAdjoint] [NonnegSpectrumClass ℝ A]
   [StarModule ℂ A] [SelfAdjointDecompose A]
 
+omit [NonnegSpectrumClass ℝ A] in
 /-- Replacing the second measurement increases disagreement on successful outcomes by at most
 its state distance from the original measurement. -/
 theorem successfulMismatch_le (φ : AlgState A) (P : Measurement (Option α) A)

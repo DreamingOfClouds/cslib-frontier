@@ -80,8 +80,8 @@ run_cmd do
   for name in targets do
     unless initImporters.contains name do
       throwError "polygonal forward audit: {name} does not publicly import Cslib.Init"
-  let checks ← liftCoreM <| Batteries.Linter.getChecks (slow := true) (runOnly := none) (runAlways := none)
-  let results ← liftCoreM <| Batteries.Linter.lintCore decls checks
+  let checks ← liftCoreM <| getChecks (slow := true) (runOnly := none) (runAlways := none)
+  let results ← liftCoreM <| lintCore decls checks
   for (linter, failures) in results do
     for (name, message) in failures.toList do
       throwError "polygonal forward audit: {linter.name}: {name}: {message}"

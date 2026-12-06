@@ -131,6 +131,7 @@ variable {𝒜 : Type*} [Fintype A] [Ring 𝒜] [StarRing 𝒜] [PartialOrder �
   (S : CommutingStrategy (PauliBraidingQuestion n Q) (PauliBraidingQuestion n Q)
     ((Bool × Bool) ⊕ A) ((Bool × Bool) ⊕ A) 𝒜)
 
+omit [NonnegSpectrumClass ℝ 𝒜] in
 /-- Average a pointwise bound by the three check losses at the sampling weight of
 a duplicated pair with fixed roles and basis. -/
 theorem expect_le_of_pauliBraidingDiagonal_checks

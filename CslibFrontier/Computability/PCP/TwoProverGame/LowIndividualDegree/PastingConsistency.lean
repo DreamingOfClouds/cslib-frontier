@@ -173,7 +173,7 @@ private theorem exists_successful_ne {α γ : Type*} (f : α → γ) (a : Option
     (∃ q, a = some q ∧ f q ≠ z) ↔ (∃ v, a.map f = some v ∧ v ≠ z) := by
   cases a <;> simp
 
-omit [StarModule ℂ A] [SelfAdjointDecompose A] in
+omit [StarModule ℂ A] [SelfAdjointDecompose A] [NonnegSpectrumClass ℝ A] in
 /-- The isolated slice event has exactly the successful mismatch weight of its
 evaluated outcomes. -/
 theorem isolatedSliceMismatch_eq_successfulMismatch [Fintype F] [DecidableEq F]
@@ -188,7 +188,7 @@ theorem isolatedSliceMismatch_eq_successfulMismatch [Fintype F] [DecidableEq F]
   ext ⟨a, b⟩
   exact exists_successful_ne (fun q : BoundedPolynomial F m d => eval u q.val) a (lineValue b t)
 
-omit [StarModule ℂ A] [SelfAdjointDecompose A] in
+omit [StarModule ℂ A] [SelfAdjointDecompose A] [NonnegSpectrumClass ℝ A] in
 /-- The transcript event computes the successful mismatch of the actual pasted measurement
 at a fixed tuple of distinct slice locations. -/
 theorem pastedLineMismatch_eq_successfulMismatch [Fintype F] [DecidableEq F] {k : ℕ}

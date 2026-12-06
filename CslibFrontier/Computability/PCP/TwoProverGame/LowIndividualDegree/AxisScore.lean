@@ -61,6 +61,7 @@ theorem acceptScore_eq_sum
 variable [StarRing A] [StarOrderedRing A] [TopologicalSpace A]
   [ContinuousFunctionalCalculus ℝ A IsSelfAdjoint] [NonnegSpectrumClass ℝ A]
 
+omit [NonnegSpectrumClass ℝ A] in
 theorem acceptScoreAtDegrees_le_one
     (S : CommutingStrategy (Question F m) (Question F m) (Answer F m) (Answer F m) A)
     (d D : ℕ) (x y : Question F m) : acceptScoreAtDegrees S d D x y ≤ 1 := by
@@ -72,11 +73,13 @@ theorem acceptScoreAtDegrees_le_one
   · exact le_rfl
   · exact S.prob_nonneg _ _ _ _
 
+omit [NonnegSpectrumClass ℝ A] in
 theorem acceptScore_le_one
     (S : CommutingStrategy (Question F m) (Question F m) (Answer F m) (Answer F m) A)
     (d : ℕ) (x y : Question F m) : acceptScore S d x y ≤ 1 :=
   acceptScoreAtDegrees_le_one S d (m * d) x y
 
+omit [NonnegSpectrumClass ℝ A] in
 /-- A pair of answer decoders agreeing on each accepted answer pair has agreement
 at least the verifier acceptance score. -/
 theorem acceptScoreAtDegrees_le_decodedAgreement {B : Type*} [Fintype B] [DecidableEq B]
@@ -93,6 +96,7 @@ theorem acceptScoreAtDegrees_le_decodedAgreement {B : Type*} [Fintype B] [Decida
   · rw [ite_eq_right h]
     exact ite_nonneg (S.prob_nonneg _ _ _ _) le_rfl
 
+omit [NonnegSpectrumClass ℝ A] in
 /-- A pair of answer decoders agreeing on each accepted answer pair has agreement
 at least the verifier acceptance score. -/
 theorem acceptScore_le_decodedAgreement {B : Type*} [Fintype B] [DecidableEq B]
@@ -104,6 +108,7 @@ theorem acceptScore_le_decodedAgreement {B : Type*} [Fintype B] [DecidableEq B]
   apply acceptScoreAtDegrees_le_decodedAgreement S d (m * d) x y f g
   simpa only [accepts_eq_withDiagonalCap] using hagree
 
+omit [NonnegSpectrumClass ℝ A] in
 private theorem branchWinProbAtDegrees_eq_weighted {n : ℕ} (d D : ℕ) (b : Branch)
     (S : CommutingStrategy (Question F (n + 1)) (Question F (n + 1))
       (Answer F (n + 1)) (Answer F (n + 1)) A) :
@@ -129,6 +134,7 @@ private theorem sum_assignLineRoles_eq (line point : Question F m)
     (d D : ℕ) (u : Point F m) (line : Question F m) : ℝ :=
   (acceptScoreAtDegrees S d D (.point u) line + acceptScoreAtDegrees S d D line (.point u)) / 2
 
+omit [NonnegSpectrumClass ℝ A] in
 theorem lineScoreAtDegrees_le_one
     (S : CommutingStrategy (Question F m) (Question F m) (Answer F m) (Answer F m) A)
     (d D : ℕ) (u : Point F m) (line : Question F m) :
@@ -137,6 +143,7 @@ theorem lineScoreAtDegrees_le_one
   linarith [acceptScoreAtDegrees_le_one S d D (.point u) line,
     acceptScoreAtDegrees_le_one S d D line (.point u)]
 
+omit [NonnegSpectrumClass ℝ A] in
 /-- The axis score with a fixed diagonal cutoff is still the average over points and axes. -/
 theorem axisScoreAtDegrees_eq_expect (n d D : ℕ)
     (S : CommutingStrategy (Question F (n + 1)) (Question F (n + 1))
@@ -148,6 +155,7 @@ theorem axisScoreAtDegrees_eq_expect (n d D : ℕ)
   simp only [sum_bind_mul, sum_uniformOfFintype_toReal_mul, sum_assignLineRoles_eq,
     lineScoreAtDegrees]
 
+omit [NonnegSpectrumClass ℝ A] in
 /-- The consistency score averages the acceptance at a shared point. -/
 theorem consistencyScoreAtDegrees_eq_expect (n d D : ℕ)
     (S : CommutingStrategy (Question F (n + 1)) (Question F (n + 1))
@@ -157,6 +165,7 @@ theorem consistencyScoreAtDegrees_eq_expect (n d D : ℕ)
   rw [branchWinProbAtDegrees_eq_weighted, branchQuestions_consistency, consistencyQuestions,
     sum_map_mul, sum_uniformOfFintype_toReal_mul]
 
+omit [NonnegSpectrumClass ℝ A] in
 /-- The diagonal score averages over the base point, prefix, direction and roles. -/
 theorem diagonalScoreAtDegrees_eq_expect (n d D : ℕ)
     (S : CommutingStrategy (Question F (n + 1)) (Question F (n + 1))
@@ -178,6 +187,7 @@ private theorem acceptScoreAtDegrees_congr_cutoff
   classical
   simp only [acceptScoreAtDegrees, h]
 
+omit [NonnegSpectrumClass ℝ A] in
 /-- The diagonal cutoff has no effect on the axis branch's winning probability. -/
 theorem axisWinProbAtDegrees_eq (n d D : ℕ)
     (S : CommutingStrategy (Question F (n + 1)) (Question F (n + 1))
@@ -189,6 +199,7 @@ theorem axisWinProbAtDegrees_eq (n d D : ℕ)
     congrArg (· / 2) (congrArg₂ (· + ·) ?_ ?_) <;>
     exact acceptScoreAtDegrees_congr_cutoff _ _ _ _ _ _ fun a b => by cases a <;> cases b <;> rfl
 
+omit [NonnegSpectrumClass ℝ A] in
 /-- The diagonal cutoff has no effect on the consistency branch's winning probability. -/
 theorem consistencyWinProbAtDegrees_eq (n d D : ℕ)
     (S : CommutingStrategy (Question F (n + 1)) (Question F (n + 1))
@@ -207,6 +218,7 @@ theorem consistencyWinProbAtDegrees_eq (n d D : ℕ)
   let q := Question.axis (linePoints u (Pi.single i (1 : F)))
   (acceptScore S d (.point u) q + acceptScore S d q (.point u)) / 2
 
+omit [NonnegSpectrumClass ℝ A] in
 /-- The conditional axis score is the average over points and coordinates. -/
 theorem axisScore_eq_expect (n d : ℕ)
     (S : CommutingStrategy (Question F (n + 1)) (Question F (n + 1))
@@ -216,6 +228,7 @@ theorem axisScore_eq_expect (n d : ℕ)
   rw [branchGame_eq_withDiagonalCap, axisScoreAtDegrees_eq_expect]
   rfl
 
+omit [NonnegSpectrumClass ℝ A] in
 /-- Conditioning the axis test on a particular coordinate increases its loss by at most
 the number of coordinates. -/
 theorem axisLossAt_le (n d : ℕ)
@@ -235,6 +248,7 @@ theorem axisLossAt_le (n d : ℕ)
       rw [← Fintype.card_mul_expect, Fintype.card_fin, Nat.cast_succ]
       simp only [f, expect_sub_distrib, Fintype.expect_const]
 
+omit [NonnegSpectrumClass ℝ A] in
 /-- The consistency score is the average when the same point is sent to both players. -/
 theorem consistencyScore_eq_expect (n d : ℕ)
     (S : CommutingStrategy (Question F (n + 1)) (Question F (n + 1))
@@ -251,6 +265,7 @@ theorem consistencyScore_eq_expect (n d : ℕ)
   let q := Question.diagonal (linePoints u (prefixDirection i v))
   (acceptScore S d (.point u) q + acceptScore S d q (.point u)) / 2
 
+omit [NonnegSpectrumClass ℝ A] in
 /-- The diagonal acceptance probability averages over the base point, prefix and direction. -/
 theorem diagonalScore_eq_expect (n d : ℕ)
     (S : CommutingStrategy (Question F (n + 1)) (Question F (n + 1))
@@ -260,6 +275,7 @@ theorem diagonalScore_eq_expect (n d : ℕ)
   rw [branchGame_eq_withDiagonalCap, diagonalScoreAtDegrees_eq_expect]
   rfl
 
+omit [NonnegSpectrumClass ℝ A] in
 /-- Conditioning the diagonal test on a prefix and the point-first role assignment
 costs at most twice the number of coordinates in its rejection probability. -/
 theorem diagonalPointLossAtDegrees_le (n d D : ℕ)
@@ -298,6 +314,7 @@ theorem diagonalPointLossAtDegrees_le (n d D : ℕ)
       rw [mul_assoc]
       exact mul_le_mul_of_nonneg_left hselected (by norm_num)
 
+omit [NonnegSpectrumClass ℝ A] in
 /-- Conditioning the diagonal test on a prefix and the point-first role assignment
 costs at most twice the number of coordinates in its rejection probability. -/
 theorem diagonalPointLossAt_le (n d : ℕ)

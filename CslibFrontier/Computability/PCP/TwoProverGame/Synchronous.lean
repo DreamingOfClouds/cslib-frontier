@@ -96,6 +96,7 @@ variable [Ring 𝒜] [StarRing 𝒜] [PartialOrder 𝒜] [StarOrderedRing 𝒜] 
   [NonnegSpectrumClass ℝ 𝒜] [StarModule ℂ 𝒜] [SelfAdjointDecompose 𝒜]
   {S : CommutingStrategy X X A A 𝒜}
 
+omit [NonnegSpectrumClass ℝ 𝒜] in
 /-- The matching effects of a synchronous strategy agree in the shared state. -/
 theorem IsSynchronous.norm_effect_sub_eq_zero (h : S.IsSynchronous) (x : X) (a : A) :
     S.state.norm ((S.alice x).effect a - (S.bob x).effect a) = 0 := by
@@ -110,6 +111,7 @@ theorem IsSynchronous.norm_effect_sub_eq_zero (h : S.IsSynchronous) (x : X) (a :
   have hn := S.state.norm_nonneg ((S.alice x).effect a - (S.bob x).effect a)
   exact le_antisymm ((sq_le_sq₀ hn le_rfl).mp (by linarith only [ha])) hn
 
+omit [NonnegSpectrumClass ℝ 𝒜] in
 /-- A synchronous correlation is exactly the state of the product of Alice's two
 effects, as a complex number. -/
 theorem IsSynchronous.ofReal_prob_eq_state_alice (h : S.IsSynchronous) (x y : X) (a b : A) :
@@ -119,6 +121,7 @@ theorem IsSynchronous.ofReal_prob_eq_state_alice (h : S.IsSynchronous) (x y : X)
   rw [S.state.apply_mul_eq_of_approx_zero he ((S.alice x).effect a)]
   exact S.state.ofReal_re_apply (S.effect_mul_effect_nonneg x y a b)
 
+omit [NonnegSpectrumClass ℝ 𝒜] in
 /-- Bob's product gives the same correlation with the factors in reverse order. -/
 theorem IsSynchronous.ofReal_prob_eq_state_bob (h : S.IsSynchronous) (x y : X) (a b : A) :
     (S.prob x y a b : ℂ) = S.state ((S.bob y).effect b * (S.bob x).effect a) := by
