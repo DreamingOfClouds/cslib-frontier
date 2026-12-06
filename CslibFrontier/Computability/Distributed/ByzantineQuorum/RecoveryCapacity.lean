@@ -150,7 +150,7 @@ theorem exists_certified_histories_iff (B : Finset P) (r : P → ℕ) (k q : ℕ
   let cap : P → ℕ := fun p => if p ∈ B then k else r p + 1
   have hsum : (∑ p, min k (cap p)) =
       k * B.card + ∑ p ∈ univ \ B, min k (r p + 1) := by
-    simp [cap, apply_ite, sum_ite, filter_mem_eq_inter, filter_notMem_eq_sdiff, Nat.mul_comm]
+    simp [cap, apply_ite, sum_ite, filter_notMem_eq_sdiff, Nat.mul_comm]
   rw [← hsum, ← exists_card_eq_load_le_iff cap k q]
   constructor
   · rintro ⟨h, hclean, hcert⟩
@@ -168,7 +168,7 @@ theorem exists_certified_histories_iff (B : Finset P) (r : P → ℕ) (k q : ℕ
       have hbound := (card_le_card hsubValues).trans
         (hclean p hp).1.card_signedValues_le
       have hr := (hclean p hp).2
-      simp only [cap, if_neg hp]
+      simp only [cap, ite_eq_right hp]
       omega
   · rintro ⟨Q, hcard, hload⟩
     let values : P → Finset (Fin k) := fun p => univ.filter fun v => p ∈ Q v
@@ -176,7 +176,7 @@ theorem exists_certified_histories_iff (B : Finset P) (r : P → ℕ) (k q : ℕ
       RecoveryHistory.exists_clean_history (values p)
     refine ⟨h, fun p hp => ⟨hclean p, ?_⟩, fun v => ?_⟩
     · have hbound : (values p).card ≤ r p + 1 := by
-        simpa only [values, card_filter, cap, if_neg hp] using hload p
+        simpa only [values, card_filter, cap, ite_eq_right hp] using hload p
       rw [hresets p]
       omega
     · have hsigners : certificateSigners h v = Q v := by

@@ -42,7 +42,7 @@ example :
 
 -- The same total budget, concentrated on identity 1, cannot form three certificates.
 example :
-    (∑ p ∈ (univ \ ({0} : Finset (Fin 4))), (1 : ℕ)) =
+    (∑ _p ∈ (univ \ ({0} : Finset (Fin 4))), (1 : ℕ)) =
       ∑ p ∈ (univ \ ({0} : Finset (Fin 4))), (if p = 1 then 3 else 0) := by
   decide
 
