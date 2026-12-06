@@ -9,6 +9,7 @@ module
 
 public import CslibFrontier.Crypto.Game.Forgery.VerificationQueries
 public import CslibFrontier.Languages.Probabilistic.Oracle.Substitution
+import CslibFrontier.Languages.Probabilistic.Norm
 import CslibFrontier.Languages.Probabilistic.Oracle.Simulation
 import CslibFrontier.Languages.Probabilistic.Oracle.Substitution.RunWith
 public import CslibFrontier.Languages.Probabilistic.Vector
@@ -268,8 +269,10 @@ private theorem freshPair_projectSlotLog {M Tag : Type} [DecidableEq M] [Decidab
     exact ⟨_, h, by simp⟩
 
 /-- The fixed-slot simulation step of [BonehShoup2023], Exercise 6.3(b).
-Sampling the other keys and forwarding one slot to Attack Game 6.2 gives the exact win law
-of the multi-key game counted at that slot, including repeats and adaptive queries. -/
+Sampling the other keys and forwarding one slot to Lean's `vqForgeExperiment` gives
+the exact win law of the multi-key game counted at that slot, including adaptive queries.
+Lean replies to verification of previously signed pairs and credits only fresh accepted pairs.
+Attack Game 6.2 excludes previously signed pairs from verification queries. -/
 theorem eval_vqForgeExperiment_multiKeyVqToSingleForgerAt {K M Tag : Type} [Inhabited Tag]
     [DecidableEq M] [DecidableEq Tag] {count : ℕ} (slot : Fin (count + 1)) (keyGen : ProbComp K)
     (sign : K → M → ProbComp Tag) (verify : K → M → Tag → Bool)
@@ -291,9 +294,8 @@ theorem eval_vqForgeExperiment_multiKeyVqToSingleForgerAt {K M Tag : Type} [Inha
       funext (Fin.insertNth_self_removeNth slot)
     simpa only [PMF.map_comp, Function.comp_def, PMF.map_bind, ← OracleComp.replicateFin_eq_pi,
       hinsert, PMF.map_id] using h
-  simp only [vqForgeExperiment, multiKeyVqSlotExperiment, ProbComp.eval_bind, ProbComp.eval_map,
-    ProbComp.eval_pure, PMF.bind_map, Function.comp_def, ProbOracleComp.eval_runState,
-    ProbOracleComp.runWith_sample_bind, hkeys, PMF.bind_bind]
+  simp only [vqForgeExperiment, multiKeyVqSlotExperiment, pmf_norm, ProbOracleComp.eval_runState,
+    ProbOracleComp.runWith_sample_bind, hkeys]
   refine congrArg (PMF.bind keyGen.eval) (funext fun k => ?_)
   refine congrArg (PMF.bind (ProbComp.eval (OracleComp.replicateFin count keyGen)))
     (funext fun localKeys => ?_)
