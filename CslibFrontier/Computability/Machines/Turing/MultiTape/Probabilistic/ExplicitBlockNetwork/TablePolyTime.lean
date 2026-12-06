@@ -54,7 +54,7 @@ public section
 
 namespace Turing.MultiTapePTM
 
-open MultiTapeTM ComputableInPolyTime MultiTapeNTM.ChoiceTable
+open MultiTapeTM ComputableInPolyTime
 
 variable {k s : ℕ} {State : Type} {α : Type} {inp : α ↪ List Bool}
 

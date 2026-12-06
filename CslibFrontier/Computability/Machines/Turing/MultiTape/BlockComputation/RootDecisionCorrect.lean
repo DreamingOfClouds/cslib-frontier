@@ -23,7 +23,6 @@ public section
 
 namespace Turing.MultiTapePTM.BlockComputation.RootDecision
 
-open MultiTapeNTM.ChoiceTable
 
 /-- Native halting at a clock yields its Boolean acceptance decision; live states yield none. -/
 @[expose] noncomputable def boundaryDecision {k : ℕ} {Q : Type}

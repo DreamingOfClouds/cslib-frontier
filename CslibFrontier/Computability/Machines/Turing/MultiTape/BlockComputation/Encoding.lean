@@ -39,7 +39,7 @@ public section
 
 namespace Turing.MultiTapePTM.BlockComputation.Encoding
 
-open Cslib Cslib.BitString MultiTapeNTM.ChoiceTable
+open Cslib Cslib.BitString
 
 variable {k s b : ℕ} {State : Type}
 

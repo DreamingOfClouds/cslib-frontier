@@ -22,7 +22,7 @@ public section
 
 namespace Turing.MultiTapePTM.BlockComputation.QueryReplay.Gate
 
-open MultiTapeTM MultiTapeNTM.ChoiceTable
+open MultiTapeTM
 
 variable {k s : ℕ} {Q : Type}
 

@@ -52,7 +52,7 @@ public section
 
 namespace Turing.MultiTapePTM
 
-open MultiTapeNTM.ChoiceTable Cslib.Turing
+open Cslib.Turing
 
 variable {k : ℕ} {State : Type}
 

@@ -35,7 +35,7 @@ public section
 
 namespace Turing.MultiTapePTM.BlockComputation
 
-open Cslib.TreeEval MultiTapeNTM.ChoiceTable
+open Cslib.TreeEval
 
 variable {k q s b : ℕ} {State : Type} [NeZero b]
 

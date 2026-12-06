@@ -9,7 +9,7 @@ module
 
 public import CslibFrontier.Computability.Machines.Turing.MultiTape.Probabilistic.AcceptCount
 public import CslibFrontier.Computability.Machines.Turing.MultiTape.Probabilistic.Blocks
-public import CslibFrontier.Computability.Machines.Turing.MultiTape.Machine.ChoiceTable
+public import CslibFrontier.Computability.Machines.Turing.MultiTape.OutputSummary
 public import Mathlib.Data.ZMod.Defs
 import Mathlib.Data.ZMod.Basic
 import Mathlib.Logic.Equiv.Fin.Basic
@@ -80,7 +80,6 @@ public section
 
 namespace Turing
 
-open MultiTapeNTM.ChoiceTable
 
 variable {k : ℕ} {Symbol State : Type}
 

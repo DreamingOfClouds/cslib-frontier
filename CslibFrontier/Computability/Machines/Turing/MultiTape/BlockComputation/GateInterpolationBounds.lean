@@ -21,7 +21,7 @@ public section
 
 namespace Turing.MultiTapePTM.BlockComputation.QueryReplay.Interpolation
 
-open MultiTapeTM MultiTapeNTM.ChoiceTable Cslib.TreeEval.Ary
+open MultiTapeTM Cslib.TreeEval.Ary
 open Cslib.TreeEval.Ary.Packed
 
 variable {k s : ℕ} {Q : Type} [Finite Q]

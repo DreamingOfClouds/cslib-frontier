@@ -23,7 +23,7 @@ public section
 
 namespace Turing.MultiTapePTM.BlockComputation.QueryReplay.SupplierChunk
 
-open MultiTapeTM MultiTapeTM.ComputableInSpace MultiTapeNTM.ChoiceTable
+open MultiTapeTM MultiTapeTM.ComputableInSpace
 
 variable {k s : ℕ} {Q : Type}
 

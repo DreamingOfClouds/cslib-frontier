@@ -21,7 +21,6 @@ Unlike `Turing.OutView`, this summary groups `[false]` with words of length at l
 
 * `Turing.OutputSummary`: the three observations used to test acceptance.
 * `Turing.OutputSummary.equivFin`: their finite codes `0`, `1`, and `2`.
-
 * `Turing.OutputSummary.ofList`, `Turing.OutputSummary.toList`: summarize an output and choose its
   canonical word.
 * `Turing.OutputSummary.append`: update the summary after an optional emission.

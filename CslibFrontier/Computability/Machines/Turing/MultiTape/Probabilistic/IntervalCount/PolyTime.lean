@@ -71,7 +71,7 @@ public section
 
 namespace Turing.MultiTapePTM
 
-open MultiTapeNTM.ChoiceTable Cslib.Turing MultiTapeTM ComputableInPolyTime
+open Cslib.Turing MultiTapeTM ComputableInPolyTime
 
 variable {k : ℕ} {State : Type}
 

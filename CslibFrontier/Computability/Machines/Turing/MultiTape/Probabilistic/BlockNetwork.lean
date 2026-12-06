@@ -102,7 +102,7 @@ public section
 
 namespace Turing.MultiTapePTM
 
-open Cslib.Circuits.Frontier MultiTapeNTM.ChoiceTable
+open Cslib.Circuits.Frontier
 
 variable {k q : ℕ} {State : Type}
 

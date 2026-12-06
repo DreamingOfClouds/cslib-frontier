@@ -22,7 +22,7 @@ public section
 
 namespace Turing.MultiTapePTM.BlockComputation.QueryReplay.Load
 
-open MultiTapeNTM.ChoiceTable MultiTapeNTM.ConfigurationGraph
+open MultiTapeNTM.ConfigurationGraph
 
 variable {k s : ℕ} {Q : Type}
 

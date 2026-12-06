@@ -11,7 +11,7 @@ of a concrete machine read off the explicit network, and the polynomial-time cer
 
 namespace CslibFrontierTests.HPVExplicitTables
 
-open Turing MultiTapeMachine MultiTapePTM MultiTapeNTM.ChoiceTable Cslib.Circuits.Frontier
+open Turing MultiTapeMachine MultiTapePTM Cslib.Circuits.Frontier
 
 /-- Emit the first coin and halt. No work tapes; the input head stays. -/
 private def emitCoin : MultiTapePTM 0 Bool Unit where

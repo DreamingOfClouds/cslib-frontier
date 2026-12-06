@@ -27,7 +27,6 @@ public section
 namespace Turing.MultiTapePTM.BlockComputation.RootDecision
 
 open Cslib Cslib.BitString MultiTapeTM MultiTapeTM.ComputableInSpace
-open MultiTapeNTM.ChoiceTable
 
 variable {k s b : ℕ} {Q : Type}
 

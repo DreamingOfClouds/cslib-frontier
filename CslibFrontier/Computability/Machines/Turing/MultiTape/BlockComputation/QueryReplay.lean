@@ -41,7 +41,6 @@ public section
 
 namespace Turing.MultiTapePTM.BlockComputation.QueryReplay
 
-open MultiTapeNTM.ChoiceTable
 open MultiTapeNTM.ConfigurationGraph
 
 variable {k : ℕ} {Q : Type}

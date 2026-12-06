@@ -26,7 +26,7 @@ public section
 namespace Turing.MultiTapePTM.BlockComputation.ScheduleSearch
 
 open MultiTapeTM Cslib.TreeEval.Ary.Packed
-open QueryReplay MultiTapeNTM.ChoiceTable
+open QueryReplay
 
 /-- A fixed-machine linear bound on the complete encoded block-value width. -/
 @[expose] def widthConstant (k s : ℕ) : ℕ := 7 * k + (s + 1).size + 4

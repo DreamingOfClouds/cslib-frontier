@@ -86,7 +86,7 @@ namespace Turing
 
 namespace MultiTapePTM
 
-open Cslib.Circuits.Frontier MultiTapeNTM.ChoiceTable Function
+open Cslib.Circuits.Frontier Function
 
 variable {k q s : ℕ} {State : Type} {b : ℕ}
 

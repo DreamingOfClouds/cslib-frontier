@@ -9,7 +9,7 @@ module
 
 public import CslibFrontier.Computability.Complexity.Classes.Alternation
 public import CslibFrontier.Computability.Complexity.Classes.P
-import CslibFrontier.Computability.Machines.Turing.MultiTape.Machine.ChoiceTable
+import CslibFrontier.Computability.Machines.Turing.MultiTape.OutputSummary
 import CslibFrontier.Computability.Machines.Turing.MultiTape.ResourceBounds.Polynomial
 
 /-!

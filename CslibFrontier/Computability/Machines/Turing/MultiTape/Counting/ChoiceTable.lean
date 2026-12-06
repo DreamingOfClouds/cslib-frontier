@@ -10,7 +10,7 @@ module
 public import CslibFrontier.Computability.Machines.Turing.MultiTape.Counting.Execution
 public import CslibFrontier.Computability.Machines.Turing.MultiTape.Counting.Binary
 public import CslibFrontier.Computability.Machines.Turing.MultiTape.Probabilistic.AcceptCount
-public import CslibFrontier.Computability.Machines.Turing.MultiTape.Machine.ChoiceTable
+public import CslibFrontier.Computability.Machines.Turing.MultiTape.OutputSummary
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Probabilistic.HaltedReplay
 import CslibFrontier.Tactic.FinIndex
 
@@ -39,7 +39,7 @@ namespace Turing.MultiTapeCTM
 
 namespace CountingChoice
 
-open MultiTapeNTM.ChoiceTable Cslib
+open Cslib
 
 variable {k : ℕ} {State : Type}
 

@@ -28,7 +28,6 @@ namespace Turing.MultiTapePTM.BlockComputation.ConcreteSupplier
 
 open MultiTapeTM Cslib.TreeEval.Ary Cslib.TreeEval.Ary.Packed
 open QueryReplay
-open MultiTapeNTM.ChoiceTable
 
 /-- Point-free binary metadata at the horizon and largest requested output coordinate. -/
 @[expose] noncomputable def metadataSpace

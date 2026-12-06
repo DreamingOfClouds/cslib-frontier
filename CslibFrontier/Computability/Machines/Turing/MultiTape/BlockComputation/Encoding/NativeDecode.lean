@@ -35,7 +35,7 @@ public section
 namespace Turing.MultiTapePTM.BlockComputation.Encoding.NativeDecode
 
 open Cslib Cslib.BitString MultiTapeTM MultiTapeTM.ComputableInSpace
-open MultiTapeNTM.ChoiceTable QueryReplay
+open QueryReplay
 
 variable {k s : ℕ} {Q : Type}
 
