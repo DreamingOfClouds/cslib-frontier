@@ -75,7 +75,7 @@ theorem body_skip {w : ℕ} {x y : Data 128} {e : Entry}
   (hp.within.seq (dispatch_skip id _ hl hz hskip)).mono (by decide)
 
 /-- A live entry takes all four native negative branches before executing the supplied actual
-visit and three-push executions. The bound charges the seven-word pop and eight branch/jump steps. -/
+visit and three-push executions. The bound charges the pop and eight branch/jump steps. -/
 theorem body_live {w T : ℕ} {x a b y : Data 128} {e : Entry}
     (hp : Exec w popFrame x a 17) (hl : e.Loaded a) (hz : a.regs zero = 0)
     (hf : e.fuel ≠ 0) (hn : ∀ j, (e.data j).length ≠ 0)

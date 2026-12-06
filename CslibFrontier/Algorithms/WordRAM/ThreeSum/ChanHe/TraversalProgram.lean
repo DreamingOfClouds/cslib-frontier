@@ -207,8 +207,9 @@ def dispatch {r : ℕ} (bank : Fin 128 → Fin r) (live : Code .standard r) : Co
   let f := bank (slot 0)
   let selfCopy := Code.op (B := Basis.standard) (.copy f f)
   .branch (.eq f z) selfCopy
-    (.branch (.eq (bank (arrayLength 0)) z) selfCopy (.branch (.eq (bank (arrayLength 1)) z) selfCopy
-      (.branch (.eq (bank (arrayLength 2)) z) selfCopy live)))
+    (.branch (.eq (bank (arrayLength 0)) z) selfCopy
+      (.branch (.eq (bank (arrayLength 1)) z) selfCopy
+        (.branch (.eq (bank (arrayLength 2)) z) selfCopy live)))
 
 /-- Pop one pending record and, when live, visit it and push its three children. -/
 def body : Code .standard 128 := .seq popFrame (dispatch id (.seq visit pushChildren))

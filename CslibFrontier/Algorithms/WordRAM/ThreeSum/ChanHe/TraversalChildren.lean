@@ -125,7 +125,8 @@ theorem pushChildren_exec {w base capacity : ℕ} (x : Data 128) (vs : List ℕ)
   have hrc : WordStack.Rep w base capacity (childWords x 2 ++ vs) (c.comap registers) := by
     simpa (disch := decide) only [c, secondState, comap_set_outside, ← hwa] using hrb
   obtain ⟨d, hd, hrd : WordStack.Rep w base capacity (words c ++ (childWords x 2 ++ vs))
-      (d.comap registers), hfd, hpd⟩ := pushFrame_exec c (childWords x 2 ++ vs) (h2.of_le (by decide)) hcap hrc
+      (d.comap registers), hfd, hpd⟩ :=
+    pushFrame_exec c (childWords x 2 ++ vs) (h2.of_le (by decide)) hcap hrc
     (fun i => (hc.bounded (hb.bounded (ha.bounded hx))).1 (slot i))
     (by simp only [List.length_append, length_childWords]; omega)
   have hwc : words c = childWords x 1 := by

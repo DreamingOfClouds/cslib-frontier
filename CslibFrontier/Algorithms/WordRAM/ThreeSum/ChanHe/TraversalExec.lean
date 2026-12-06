@@ -58,7 +58,8 @@ theorem oneRoot_zero {w capacity : ℕ} (x : Data 128) (hx : x.Bounded w)
       simp +decide [a, registers, WordStack.ptr, WordStack.len, zero, one]
   obtain ⟨b, hb, hrb, hfb, hpb⟩ := pushFrame_exec a [] (h2.of_le (by decide)) hcap har
     (fun i => (ha.bounded hx).1 (slot i)) (by simpa using hcapacity)
-  obtain ⟨c, hc, hrc, hcs, hfc, hpc⟩ := popFrame_exec b [] (fun i => a.regs (slot i)) (h2.of_le (by decide)) hcap hrb
+  obtain ⟨c, hc, hrc, hcs, hfc, hpc⟩ :=
+    popFrame_exec b [] (fun i => a.regs (slot i)) (h2.of_le (by decide)) hcap hrb
   have hbzero : b.regs zero = 0 := by
     rw [hpb zero (Or.inl (by decide))]
     simp +decide [a, registers, WordStack.ptr, WordStack.len, zero, one]
