@@ -43,7 +43,8 @@ witnesses:
   `0` PRF queries.
 * **Key-indexed freshness:** a signing reply replayed under its original key is old, and the same
   accepted reply under a different key is fresh, even when the sampled key values coincide.
-  The first-win observer skips the replay and retains the first of two winning slots.
+  The first-win observer skips the replay and retains the first winner when a later
+  verification would otherwise win. Signing after that point returns the local default.
   The fixed-slot reduction credits the cross-slot replay only when the challenger serves
   the winning slot.
 * **Adversary-chosen key count:** a private coin selects a same-slot replay at one key
@@ -323,8 +324,14 @@ example :
         let _ ← ProbOracleComp.query (Sum.inr ((0, ()), false))
         return ())).eval = PMF.pure (some 1) := by
   simp only [multiKeyVqFirstWinExperiment, ProbComp.eval_bind, ProbOracleComp.eval_runState]
-  simp [OracleComp.replicateFin_eq_pi, replayAtKey, recordWinningSlots, vqOracle, Signer.ofSign,
-    freshPair, runWith_norm, pmf_norm]
+  simp [OracleComp.replicateFin_eq_pi, replayAtKey, recordFirstWinningSlot, recordWinningSlots,
+    vqOracle, Signer.ofSign, freshPair, runWith_norm, pmf_norm]
+
+example :
+    (recordFirstWinningSlot (fun _ _ : Unit => pure true) (fun _ _ tag => tag)
+      (fun _ => ()) (Sum.inl ((0 : Fin 2), ())) ⟨[], [1]⟩).eval =
+      PMF.pure (false, ⟨[], [1]⟩) := by
+  simp [recordFirstWinningSlot, ProbComp.eval_pure]
 
 example (slot : Fin 2) :
     (vqForgeExperiment (((), ·) <$> (pure () : ProbComp Unit))
