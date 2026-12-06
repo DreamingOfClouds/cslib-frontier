@@ -277,8 +277,10 @@ private theorem freshPair_projectSlotLog {M Tag : Type} [DecidableEq M] [Decidab
     exact ⟨_, h, by simp⟩
 
 /-- The fixed-slot simulation step of [BonehShoup2023], Exercise 6.3(b).
-Sampling the other keys and forwarding one slot to Attack Game 6.2 gives the exact win law
-of the multi-key game counted at that slot, including repeats and adaptive queries. -/
+Sampling the other keys and forwarding one slot to Lean's `vqForgeExperiment` gives
+the exact win law of the multi-key game counted at that slot, including adaptive queries.
+Lean replies to verification of previously signed pairs and credits only fresh accepted pairs.
+Attack Game 6.2 excludes previously signed pairs from verification queries. -/
 theorem eval_vqForgeExperiment_multiKeyVqToSingleForgerAt {K M Tag : Type} [Inhabited Tag]
     [DecidableEq M] [DecidableEq Tag] {count : ℕ} (slot : Fin (count + 1)) (keyGen : ProbComp K)
     (sign : K → M → ProbComp Tag) (verify : K → M → Tag → Bool)
