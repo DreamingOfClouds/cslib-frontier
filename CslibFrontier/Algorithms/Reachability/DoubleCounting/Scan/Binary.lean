@@ -156,10 +156,6 @@ theorem readEntries_eq_some_iff (k n : ℕ) (bits rest : List Bool)
     else none
   else none
 
-private theorem bounded_ofFn {k : ℕ} {b : Branch N} (hb : Bounded k b) :
-    ∀ s ∈ List.ofFn b, ∀ vs, s = some vs → vs.length ≤ k :=
-  fun _ hs vs h => let ⟨v, hv⟩ := List.mem_ofFn.mp hs; hb v vs (hv.trans h)
-
 /-- Canonical whole-word decoding is equivalent to bounded encoding with no suffix. -/
 theorem decode_eq_some_iff (k : ℕ) (bits : List Bool) (b : Branch N) :
     decode k bits = some b ↔ Bounded k b ∧ bits = encode b := by
@@ -181,7 +177,7 @@ theorem decode_eq_some_iff (k : ℕ) (bits : List Bool) (b : Branch N) :
   · rintro ⟨hbound, rfl⟩
     have hp : readEntries k N (encode b) = some (List.ofFn b, []) :=
       (readEntries_eq_some_iff _ _ _ _ _).mpr
-        ⟨by simp, bounded_ofFn hbound, by simp [encode]⟩
+        ⟨by simp, List.forall_mem_ofFn_iff.2 hbound, by simp [encode]⟩
     simp [decode, hp]
 
 /-- Every bounded branch decodes from its encoding. -/
@@ -199,7 +195,7 @@ theorem decode_encode_append (k : ℕ) (b : Branch N) (hb : Bounded k b)
     decode k (encode b ++ rest) = if rest = [] then some b else none := by
   have hp : readEntries k N (encode b ++ rest) = some (List.ofFn b, rest) :=
     (readEntries_eq_some_iff _ _ _ _ _).mpr
-      ⟨by simp, bounded_ofFn hb, rfl⟩
+      ⟨by simp, List.forall_mem_ofFn_iff.2 hb, rfl⟩
   simp [decode, hp]
 
 /-- Exact bit count of a destination stream, including its stop marker. -/
@@ -233,7 +229,7 @@ private theorem length_entries_le (ss : List (Option (List (Fin N)))) (k : ℕ)
 /-- Uniform binary trace bound for bounded branches. No rejected-ID wraparound is used. -/
 theorem length_encode_le (k : ℕ) (b : Branch N) (hb : Bounded k b) :
     (encode b).length ≤ N * (k * (N.size + 1) + 2) := by
-  simpa [encode] using length_entries_le (List.ofFn b) k (bounded_ofFn hb)
+  simpa [encode] using length_entries_le (List.ofFn b) k (List.forall_mem_ofFn_iff.2 hb)
 
 /-- Decode and replay the existing typed scanner. `some false` is successful rejection-free
 negative membership; `none` covers malformed words and failed typed checks. -/

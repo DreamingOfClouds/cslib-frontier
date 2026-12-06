@@ -241,8 +241,8 @@ selected composition loss. It is irreducible to avoid evaluating the resulting f
 theorem killRate_def : killRate = 2 ^ 94 + 1 := by rw [killRate]
 
 /-- The length `T = 2 ^ 103 = 4 |Σ₀| (q - 1)` at which the walks of Dinur's round are
-truncated. It is irreducible: the sizes of Dinur's round are triply exponential in `T`, and
-neither the elaborator nor the kernel should ever try to evaluate them. -/
+truncated. It is irreducible, and its body is not exposed to other modules: the sizes of Dinur's
+round are triply exponential in `T`, and nothing should ever try to evaluate them. -/
 @[no_expose, irreducible] def walkLength : ℕ := 2 ^ 103
 
 theorem walkLength_def : walkLength = 2 ^ 103 := by rw [walkLength]
