@@ -140,7 +140,7 @@ omit [DecidableEq n] in
 theorem scattering_ext [NeZero (2 : K)] {z0 : K} (hz0 : z0 ≠ 0) {S S' : Matrix n n K}
     (h : ∀ V I, SatisfiesScattering z0 S V I ↔ SatisfiesScattering z0 S' V I) : S = S' := by
   classical
-  refine Matrix.toLin'.injective (LinearMap.ext fun a => ?_)
+  refine Matrix.mulVecLin_injective (LinearMap.ext fun a => ?_)
   simp only [Matrix.mulVecLin_apply]
   obtain ⟨V, I, ha, hb⟩ := exists_add_smul_eq_sub_smul_eq hz0 S a
   have hS := (h V I).1 (by rw [SatisfiesScattering, ha, hb])
@@ -244,7 +244,7 @@ theorem impedanceOfScattering_scatteringOfImpedance [NeZero (2 : K)] {z0 : K} (h
       Matrix.nonsing_inv_mul _ hu, Matrix.mul_one,
       show Z + z0 • 1 - (Z - z0 • 1) = ((2 : K) * z0) • (1 : Matrix n n K) by module,
       smul_smul, inv_mul_cancel₀ h2z, one_smul]
-  refine Matrix.toLin'.injective (LinearMap.ext fun I => ?_)
+  refine Matrix.mulVecLin_injective (LinearMap.ext fun I => ?_)
   simp only [Matrix.mulVecLin_apply]
   exact ((satisfiesScattering_scatteringOfImpedance_iff hz0 hZ _ I).1
     ((eq_impedanceOfScattering_mulVec_iff hdet _ I).1 rfl))

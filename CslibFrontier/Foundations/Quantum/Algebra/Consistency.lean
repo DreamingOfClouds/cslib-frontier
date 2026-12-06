@@ -123,6 +123,7 @@ theorem _root_.Cslib.Quantum.mul_self_le_self_of_nonneg_of_le_one {e : A} (h0 : 
   simpa [mul_sub, sub_nonneg] using Commute.mul_nonneg h0 (sub_nonneg.mpr h1)
     ((Commute.one_right _).sub_right (.refl _))
 
+omit [NonnegSpectrumClass ℝ A] in
 /-- An effect satisfies `E² ≤ E`. -/
 theorem effect_mul_self_le (P : Measurement α A) (a : α) :
     P.effect a * P.effect a ≤ P.effect a :=

@@ -178,7 +178,7 @@ theorem volume_ellipsoid {A : Matrix ι ι ℝ} (hA : A.PosDef) (c : ι → ℝ)
   have hSdet : S.det = √A.det := by simpa using hA.posSemidef.det_sqrt
   have hSdet0 : S.det ≠ 0 := by rw [hSdet]; exact (Real.sqrt_pos.mpr hA.det_pos).ne'
   have hST : Sᵀ = S := hSherm.isSymm.eq
-  have hpre : ellipsoid A 0 = toLin' S⁻¹ ⁻¹' ellipsoid 1 0 := by
+  have hpre : ellipsoid A 0 = S⁻¹.mulVecLin ⁻¹' ellipsoid 1 0 := by
     ext x
     simp only [mem_ellipsoid, Set.mem_preimage, sub_zero, inv_one, one_mulVec, mulVecLin_apply]
     rw [dotProduct_mulVec (S⁻¹ *ᵥ x), ← mulVec_transpose, transpose_nonsing_inv, hST,

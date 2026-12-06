@@ -519,11 +519,12 @@ lemma liftMap_apply (P : (ι → K) →ₗ[K] κ → K) (x : ι → F K) (j : κ
 omit [Fintype τ] [DecidableEq τ] in
 private lemma liftMap_comp (P : (κ → K) →ₗ[K] τ → K) (Q : (ι → K) →ₗ[K] κ → K) :
     liftMap (P ∘ₗ Q) = liftMap P ∘ₗ liftMap Q := by
-  simp only [liftMap, LinearMap.toMatrix'_comp, Matrix.map_mul, Matrix.mulVecLin_mul]
+  simp only [liftMap, LinearMap.toMatrix'_comp, Matrix.map_mul, Matrix.toLin'_apply',
+    Matrix.mulVecLin_mul]
 
 private lemma liftMap_id : liftMap (LinearMap.id : (ι → K) →ₗ[K] (ι → K)) = LinearMap.id := by
   simp only [liftMap, LinearMap.toMatrix'_id, Matrix.map_one _ (map_zero _) (map_one _),
-    Matrix.mulVecLin_one]
+    Matrix.toLin'_apply', Matrix.mulVecLin_one]
 
 omit [Fintype κ] [DecidableEq κ] in
 private lemma liftMap_integral (P : (ι → K) →ₗ[K] (κ → K)) {x : ι → F K}

@@ -202,6 +202,7 @@ theorem effect_mul_effect_nonneg (S : CommutingStrategy X Y A B 𝒜) (x : X) (y
     (b : B) : 0 ≤ (S.alice x).effect a * (S.bob y).effect b :=
   Commute.mul_nonneg ((S.alice x).nonneg a) ((S.bob y).nonneg b) (S.commute x y a b)
 
+omit [NonnegSpectrumClass ℝ 𝒜] in
 theorem prob_nonneg (S : CommutingStrategy X Y A B 𝒜) (x : X) (y : Y) (a : A) (b : B) :
     0 ≤ S.prob x y a b :=
   S.state.re_apply_nonneg (S.effect_mul_effect_nonneg x y a b)
@@ -377,6 +378,7 @@ theorem commutingWinProb_chsh (S : CommutingStrategy Bool Bool Bool Bool 𝒜) :
 
 variable [StarModule ℂ 𝒜] [SelfAdjointDecompose 𝒜]
 
+omit [NonnegSpectrumClass ℝ 𝒜] in
 /-- **Tsirelson's inequality** for commuting-operator strategies. -/
 theorem _root_.Cslib.PCP.CommutingStrategy.chsh_correlation_le
     (S : CommutingStrategy X Y Bool Bool 𝒜) (x₀ x₁ : X) (y₀ y₁ : Y) :

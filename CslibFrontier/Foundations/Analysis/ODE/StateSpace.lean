@@ -354,7 +354,7 @@ theorem IsSolutionOn.output_eq {T : ℝ} (hx : S.IsSolutionOn u x (Icc 0 T))
   congr 1
   simpa only [LinearMap.coe_toContinuousLinearMap', Matrix.mulVecLin_apply, Function.comp_apply,
     id, responseKernel_eq, ← mulVec_mulVec] using
-    ((LinearMap.toContinuousLinearMap (Matrix.toLin' S.C)).intervalIntegral_comp_comm hint).symm
+    ((LinearMap.toContinuousLinearMap S.C.mulVecLin).intervalIntegral_comp_comm hint).symm
 
 /-- **Output formula on `[0, ∞)`.** For an input continuous on `[0, ∞)`, every solution on
 `[0, ∞)` has output

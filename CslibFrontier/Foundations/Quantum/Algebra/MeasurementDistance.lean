@@ -69,6 +69,7 @@ private theorem sum_abs_re_apply_star_mul_effect_mul_le (φ : AlgState A) (M : M
   simpa only [hcoeff] using
     sum_abs_re_apply_star_mul_le φ (fun p : α × β => R p.2 * u p.1) (fun p => R p.2 * v p.1)
 
+omit [NonnegSpectrumClass ℝ A] in
 /-- Replacing the operators on both sides of a measurement changes the resulting weights
 by at most the state-norm distance of the replacement times the sum of the two norms. -/
 private theorem sum_abs_re_apply_conjugation_sub_le (φ : AlgState A) (M : Measurement β A)
