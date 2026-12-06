@@ -276,7 +276,8 @@ theorem bwtLast_perm (w : List α) : bwtLast w ~ w := by
 
 theorem pairwise_bwtFirst (w : List α) : (bwtFirst w).Pairwise (· ≤ ·) :=
   (pairwise_bwtMatrix w).filterMap _ fun _ _ huv _ ha _ hb =>
-    WithBot.coe_le_coe.mp (by simpa [headKey, ha, hb, WithBot.optionSome_eq_some] using headKey_mono huv)
+    WithBot.coe_le_coe.mp
+      (by simpa [headKey, ha, hb, WithBot.optionSome_eq_some] using headKey_mono huv)
 
 /-- The first column is the sorted last column ([BurrowsWheeler1994], Section 2, step D1). -/
 theorem bwtFirst_eq_mergeSort_bwtLast (w : List α) :

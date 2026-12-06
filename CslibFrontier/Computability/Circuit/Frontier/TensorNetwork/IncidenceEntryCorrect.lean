@@ -13,6 +13,7 @@ public import CslibFrontier.Foundations.BooleanAnalysis.Mobius.Fibers
 import CslibFrontier.Foundations.Data.List.NodupFlatMap
 import CslibFrontier.Computability.PolyTime.GaloisRingSeries
 import Mathlib.Data.List.GetD
+import Mathlib.Algebra.BigOperators.Group.Finset.Powerset
 
 /-!
 # Values of the incidence network entries
