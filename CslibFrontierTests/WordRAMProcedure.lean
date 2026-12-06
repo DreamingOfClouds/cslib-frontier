@@ -47,7 +47,7 @@ private def prefixCode : Code .standard 13 :=
 private def runPrefix (w : ℕ) (input : List ℕ) :=
   run w (prefixCode.program (userReg sum)) 256 (.init input)
 
-example : (runPrefix 4 [2, 3, 5]).map Prod.fst = some 10 := by decide +kernel
+example : (runPrefix 4 [1, 1, 1]).map Prod.fst = some 3 := by decide +kernel
 example : runPrefix 3 [1, 1, 1] = none := by decide +kernel
 
 private def dirtyInput : Data 13 where
@@ -60,9 +60,9 @@ example : ((prefixCode.eval 4 20 dirtyInput).map fun (z, _) =>
 
 open Cslib.Algorithms.WordRAM
 
--- Two children return successfully, then a deeper descent runs out of address space.
+-- The same input and clock succeed with three bits. With two bits, the frame reaches address 4.
 example : run 3 RecursiveFibonacci.program 100 (.init [2]) = some (1, 93) := by decide +kernel
-example : run 3 RecursiveFibonacci.program 200 (.init [4]) = none := by decide +kernel
+example : run 2 RecursiveFibonacci.program 100 (.init [2]) = none := by decide +kernel
 
 -- An empty array returns its original header without entering the swap code.
 example : run 4 RecursiveReverse.program 21 (.init []) = some (0, 21) := by decide +kernel

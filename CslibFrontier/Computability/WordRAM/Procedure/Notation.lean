@@ -27,14 +27,22 @@ namespace Cslib.WordRAM
 /-- A sequence ending in return, tail call, or conditionally chosen terminal bodies. -/
 declare_syntax_cat wramProcBody (behavior := both)
 
+/-- Return from this invocation, resuming the most recent pending caller. -/
 scoped syntax "return" : wramProcBody
+/-- Tail-call the procedure with its current registers. -/
 scoped syntax &"recur" : wramProcBody
+/-- Prepare the arguments and tail-call the procedure in the current frame. -/
 scoped syntax &"recur" ppSpace wramBlock : wramProcBody
+/-- Call with the current registers, then execute the continuation. -/
 scoped syntax &"call" "; " wramProcBody : wramProcBody
+/-- Save the caller's register bank before preparing the arguments and calling. -/
 scoped syntax &"call" ppSpace wramBlock "; " wramProcBody : wramProcBody
+/-- Execute a structured RAM statement and continue in the same invocation. -/
 scoped syntax wramStmt "; " wramProcBody : wramProcBody
+/-- Select a procedure body by testing two registers for equality. -/
 scoped syntax "if " ident " = " ident " then " "[" wramProcBody "]" " else " "[" wramProcBody "]" :
   wramProcBody
+/-- Select a procedure body by comparing the values of two registers. -/
 scoped syntax "if " ident " < " ident " then " "[" wramProcBody "]" " else " "[" wramProcBody "]" :
   wramProcBody
 
