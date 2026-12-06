@@ -320,7 +320,7 @@ example :
         let _ ← ProbOracleComp.query (Sum.inr ((0, ()), false))
         return ())).eval = PMF.pure (some 1) := by
   simp only [multiKeyVqFirstWinExperiment, ProbComp.eval_bind, ProbOracleComp.eval_runState]
-  simp [OracleComp.replicateFin_eq_pi, replayAtKey, firstWinVqOracle, vqOracle, Signer.ofSign,
+  simp [OracleComp.replicateFin_eq_pi, replayAtKey, recordWinningSlots, vqOracle, Signer.ofSign,
     freshPair, runWith_norm, pmf_norm]
 
 example (slot : Fin 2) :
@@ -331,8 +331,8 @@ example (slot : Fin 2) :
           (replayAtKey 1))).eval = PMF.pure (decide (slot = 1)) := by
   rw [eval_vqForgeExperiment_multiKeyVqToSingleForgerAt]
   simp only [multiKeyVqSlotExperiment, ProbComp.eval_bind, ProbOracleComp.eval_runState]
-  simp [OracleComp.replicateFin_eq_pi, replayAtKey, slotVqOracle, vqOracle, Signer.ofSign,
-    freshPair, runWith_norm, pmf_norm, eq_comm (a := (1 : Fin 2))]
+  simp [OracleComp.replicateFin_eq_pi, replayAtKey, recordWinningSlots, vqOracle, Signer.ofSign,
+    freshPair, runWith_norm, pmf_norm]
 
 /-! ### Asymptotic client instantiations -/
 
