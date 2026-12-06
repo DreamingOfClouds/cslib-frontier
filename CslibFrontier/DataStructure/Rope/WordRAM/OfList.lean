@@ -13,6 +13,7 @@ import CslibFrontier.Computability.WordRAM.Procedure.Compile
 import CslibFrontier.Computability.WordRAM.Procedure.Notation
 import CslibFrontier.Computability.WordRAM.SymbolicExec.Call
 import CslibFrontier.Foundations.Data.Nat.Div
+import CslibFrontier.Computability.WordRAM.SymbolicExec.Bounded
 
 /-!
 # Bulk construction of bounded-chunk ropes on the Word RAM

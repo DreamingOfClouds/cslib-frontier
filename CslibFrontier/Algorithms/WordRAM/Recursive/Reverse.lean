@@ -11,6 +11,7 @@ public import CslibFrontier.Computability.WordRAM.Procedure.Compile
 public import CslibFrontier.Computability.WordRAM.ListOutput
 public import CslibFrontier.Computability.WordRAM.Procedure.Notation
 import CslibFrontier.Computability.WordRAM.SymbolicExec
+import CslibFrontier.Computability.WordRAM.SymbolicExec.Bounded
 
 /-!
 # Reversing a memory interval by tail calls

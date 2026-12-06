@@ -11,6 +11,7 @@ public import CslibFrontier.Computability.WordRAM.Procedure.Compile
 public import Mathlib.Data.Nat.Fib.Basic
 public import CslibFrontier.Computability.WordRAM.Procedure.Notation
 import CslibFrontier.Computability.WordRAM.SymbolicExec
+import CslibFrontier.Computability.WordRAM.SymbolicExec.Bounded
 
 /-!
 # Fibonacci by two recursive word-RAM calls
