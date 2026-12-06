@@ -12,10 +12,8 @@ public import CslibFrontier.Computability.WordRAM.Heap
 public import CslibFrontier.Computability.WordRAM.Record
 import CslibFrontier.Computability.WordRAM.ListArray
 import CslibFrontier.Computability.WordRAM.Call
-import CslibFrontier.Computability.WordRAM.Width
 import CslibFrontier.Computability.WordRAM.SymbolicExec
 import Mathlib.Data.List.OfFn
-import Mathlib.Tactic.FinCases
 
 /-!
 # Bulk transfers of Chan–He traversal records
@@ -25,11 +23,16 @@ register describe a top-first word stack. The live length counts individual word
 first register of a pushed record goes at the highest occupied address. Unoccupied cells can
 be dirty. Pop leaves those cells in place.
 
-`WordStack.pushRecord` and `WordStack.popRecord` use the ordinary `storeCursor` and `loadCursor`
-instructions on a reversed register bank. Four setup instructions compute the cursor and update
-the live word count. A nonempty record of `k` words takes exactly `2 * k + 3` native instructions
-in either direction. The zero-word transfer executes a single self-copy. The concrete
-`pushFrame_exec` and `popFrame_exec` therefore charge seventeen instructions for seven words.
+## Main definitions
+
+* `WordStack.pushRecord` and `WordStack.popRecord` transfer a reversed register bank using
+  the native cursor instructions.
+
+## Main results
+
+* `WordStack.pushRecord_exec` and `WordStack.popRecord_exec` charge `2 * k + 3` instructions
+  for a nonempty record of `k` words. A zero-word transfer executes a single self-copy.
+* `pushFrame_exec` and `popFrame_exec` charge seventeen instructions for seven words.
 -/
 
 @[expose] public section

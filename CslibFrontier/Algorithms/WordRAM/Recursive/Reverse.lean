@@ -60,16 +60,7 @@ private theorem swapEnds_exec {w base a b : ℕ} (x : Data 5)
     (hlt : a < b) (hbound : b < base) (hfit : Fits w b) :
     ∃ y, ExecBounded w base swapEnds x y 6 ∧ y.regs lo = a + 1 ∧ y.regs hi = b - 1 ∧
       y.regs one = 1 ∧ y.mem = Function.update (Function.update x.mem a (x.mem b)) b (x.mem a) := by
-  have ha' : x.regs lo < base := by lia
-  have hb' : x.regs hi < base := by lia
-  have inc : Fits w (a + 1) := hfit.of_le hlt
-  have dec : Fits w (b - 1) := hfit.of_le (Nat.sub_le _ _)
-  refine ⟨_, ExecBounded.seq (T₁ := 1) (T₂ := 5) (.load ha')
-    (.seq (T₁ := 1) (T₂ := 4) (.load ?_)
-      (.seq (T₁ := 1) (T₂ := 3) (.store ?_)
-        (.seq (T₁ := 1) (T₂ := 2) (.store ?_)
-          (.seq (T₁ := 1) (T₂ := 1) (.bin ?_) (.bin ?_))))),
-    ?_, ?_, ?_, ?_⟩ <;> simp_all +decide [BinOp.eval]
+  wram_exec bounded [ha, hb, h₁]
 
 /-- Reverse the words from `a` through `b` using zero saved frames. Every other cell keeps its
 value. An empty interval or singleton returns after the entry test. -/

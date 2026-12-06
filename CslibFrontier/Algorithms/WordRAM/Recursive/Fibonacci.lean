@@ -85,9 +85,7 @@ theorem eval {w base : ℕ} (n : ℕ) (x : Data 5) (hx : x.regs arg = n)
   · obtain ⟨m, rfl⟩ : ∃ m, n = m + 2 := ⟨n - 2, by lia⟩
     let a := x.set arg (m + 1)
     have prep₁ : ExecBounded w base (ram[ arg ← arg - one ]) x a 1 := by
-      simpa [a, hx, h₁, BinOp.eval] using
-        (ExecBounded.bin (f := .sub) (d := arg) (i := arg) (j := one) (x := x) (L := base)
-          (by simpa [hx, h₁, BinOp.eval] using hn.of_le (Nat.le_succ (m + 1))))
+      wram_exec bounded [a, hx, h₁]
     obtain ⟨b, t₁, run₁, cost₁, v₁, b₁, b₂, bm⟩ :=
       eval (m + 1) a (by simp [a]) (by simpa +decide [a, Data.set] using h₁)
         (by simpa +decide [a, Data.set] using h₂) (hn.of_le (by lia))
@@ -95,17 +93,13 @@ theorem eval {w base : ℕ} (n : ℕ) (x : Data 5) (hx : x.regs arg = n)
     let p := (restore saved x b).set first (b.regs result)
     have saveFirst : ExecBounded (B := .standard) w base (ram[ first ← result ])
         (restore saved x b) p 1 := by
-      simpa +decide [p, restore_other] using
-        (ExecBounded.copy (L := base) (w := w) (B := .standard) (d := first) (s := result)
-          (x := restore saved x b))
+      wram_exec bounded [p, restore_other]
     have pa : p.regs arg = m + 2 := by simpa +decide [p, Data.set, read_arg] using hx
     have p₁ : p.regs one = 1 := by simpa +decide [p, Data.set, restore_other] using b₁
     have p₂ : p.regs two = 2 := by simpa +decide [p, Data.set, restore_other] using b₂
     let c := p.set arg m
     have prep₂ : ExecBounded w base (ram[ arg ← arg - two ]) p c 1 := by
-      simpa [c, pa, p₂, BinOp.eval] using
-        (ExecBounded.bin (f := .sub) (d := arg) (i := arg) (j := two) (x := p) (L := base)
-          (by simpa [pa, p₂, BinOp.eval] using hn.of_le (by lia : m ≤ m + 2)))
+      wram_exec bounded [c, pa, p₂]
     obtain ⟨d, t₂, run₂, cost₂, v₂, d₁, d₂, dm⟩ := eval m c
       (by simp [c]) (by simpa +decide [c, Data.set] using p₁)
       (by simpa +decide [c, Data.set] using p₂) (hn.of_le (by lia))
@@ -115,9 +109,7 @@ theorem eval {w base : ℕ} (n : ℕ) (x : Data 5) (hx : x.regs arg = n)
       simp +decide [q, read_first, restore_other, p, v₁, v₂, Nat.fib_add_two, Nat.add_comm]
     have add : ExecBounded w base (ram[ result ← first + result ]) q
         (q.set result (Nat.fib (m + 2))) 1 := by
-      simpa [BinOp.eval, sum] using
-        (ExecBounded.bin (f := .add) (d := result) (i := first) (j := result) (x := q) (L := base)
-          (by simpa [BinOp.eval, sum] using hf))
+      wram_exec bounded [sum, hf]
     have htest : ¬(Cond.lt arg two).Holds x := by simp [Cond.Holds, hx, h₂]
     have run := Body.EvalWith.branch_neg (yes := Body.exec (ram[ result ← arg ]) .ret) htest
       (.call prep₁ run₁ (.exec saveFirst (.call prep₂ run₂ (.exec add .ret))))

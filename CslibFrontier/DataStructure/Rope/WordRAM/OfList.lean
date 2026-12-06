@@ -23,7 +23,16 @@ chunk count and the pointer returned by the left call. The join writes the two p
 cached length and height after both children.
 
 The source proof tracks the allocation interval, the number of native instructions and the
-maximum call depth. The compiler turns its two saved registers into three words per active call.
+maximum call depth. The compiler turns its two saved registers into three words per suspended call.
+
+## Main definitions
+
+* `ofListCode` builds a rope using a single call stack.
+
+## Main results
+
+* `ofListCode_spec` bounds the native instructions, heap allocation and stack footprint in terms
+  of the number of chunks. `ofListCode_linear_spec` expresses the bounds in the input length.
 -/
 
 namespace Cslib.DataStructure.Rope.WordRAM.Bulk
@@ -84,11 +93,7 @@ private theorem copyStep_exec {w top pos dst : ℕ} (x : Data 21)
     ∃ y, ExecBounded w top copyStep x y 4 ∧
       y.regs src = pos + 1 ∧ y.regs freep = dst + 1 ∧
       y.mem = Function.update x.mem dst (x.mem pos) := by
-  have fs : Fits w (pos + 1) := hfit.of_le hp
-  have fd : Fits w (dst + 1) := hfit.of_le hf
-  refine ⟨_, ExecBounded.seq (T₁ := 1) (T₂ := 3) (.load ?_)
-    (.seq (T₁ := 1) (T₂ := 2) (.store ?_) (.seq (T₁ := 1) (T₂ := 1) (.bin ?_) (.bin ?_))),
-    ?_, ?_, ?_⟩ <;> simp_all +decide [BinOp.eval]
+  wram_exec bounded [hs, hd, h1]
 
 private theorem copyLoop_exec {w top pos dst k : ℕ} (x : Data 21)
     (hs : x.regs src = pos) (hd : x.regs freep = dst)
@@ -134,13 +139,8 @@ private theorem record_exec {w top a : ℕ} (fields : List (Fin 21)) (x : Data 2
   | cons field fields ih =>
     let m := (x.write a (x.regs field)).set freep (a + 1)
     have ha : a < top := by simp at hr; lia
-    have hinc : Fits w (a + 1) := hfit.of_le ha
     have run : ExecBounded w top (ram[ *freep ← field; freep ← freep + one ]) x m 2 := by
-      convert (ExecBounded.store (w := w) (L := top) (B := .standard) (s := field)
-        (by simpa [hf] using ha : x.regs freep < top)).seq
-        (ExecBounded.bin (f := .add) (d := freep) (i := freep) (j := one) (by
-          simpa [BinOp.eval, hf, ho] using hinc)) using 1
-      simp [m, hf, ho, BinOp.eval]
+      wram_exec bounded [m, hf, ho]
     obtain ⟨y, rest, regs, read, outside⟩ := ih m (a := a + 1) (by simp [m])
       (by simp +decide [m, ho]) (by simp at hr; lia) (fun h => hs (by simp [h]))
     refine ⟨y, (run.seq rest).mono (by simp; lia), ?_, ?_, fun d hd => ?_⟩
@@ -162,11 +162,7 @@ private theorem leafArgs_exec {w top pos free avail m : ℕ} (x : Data 21)
     (hl : x.regs len = m) (hem : m ≤ avail) (he : pos + avail ≤ top) (hfit : Fits w top) :
     ∃ y, ExecBounded w top leafArgs x y 3 ∧
       y.regs remn = avail - m ∧ y.regs stop = pos + m ∧ y.regs node = free ∧ y.mem = x.mem := by
-  have hd : Fits w (avail - m) := hfit.of_le (by lia)
-  have hp : Fits w (pos + m) := hfit.of_le (by lia)
-  refine ⟨_, ExecBounded.seq (T₁ := 1) (T₂ := 2) (.bin ?_)
-    (.seq (T₁ := 1) (T₂ := 1) (.bin ?_) .copy), ?_, ?_, ?_, rfl⟩ <;>
-    simp_all +decide [BinOp.eval]
+  wram_exec bounded [hs, hf, ha, hl]
 
 /-- Register conventions shared by leaf and internal subtrees. -/
 private structure Constants (B : ℕ) (x : Data 21) : Prop where
@@ -196,15 +192,10 @@ private theorem leaf_exec {w top pos free avail B : ℕ} (x : Data 21) (xs : Lis
   let s := x.set len m
   let select : Code .standard 21 := ram[ if chunk < remn then [ len ← chunk ] else [ len ← remn ] ]
   have sel : ExecBounded w top select x s 3 := by
-    apply ExecBounded.branch
-    · intro hc
-      have h : B < avail := by simpa only [Cond.holds_lt, hregs.chunk_eq, ha] using hc
-      simpa only [s, m, hxs, min_eq_left h.le, hregs.chunk_eq] using
-        (ExecBounded.copy (w := w) (L := top) (B := .standard) (x := x) (d := len) (s := chunk))
-    · intro hc
-      have h : avail ≤ B := by simpa [Cond.holds_lt, hregs.chunk_eq, ha] using hc
-      simpa only [s, m, hxs, min_eq_right h, ha] using
-        (ExecBounded.copy (w := w) (L := top) (B := .standard) (x := x) (d := len) (s := remn))
+    apply ExecBounded.of_execWithin_regOnly (by decide)
+    wram_exec [select, hregs.chunk_eq, ha]
+    · simp [s, m, hxs, min_eq_left (by lia : B ≤ avail)]
+    · simp [s, m, hxs, min_eq_right (by lia : avail ≤ B)]
   obtain ⟨a, arun, ar, ae, an, am⟩ := leafArgs_exec (pos := pos) (free := free)
     (avail := avail) (m := m) s (by simp +decide [s, hs])
     (by simp +decide [s, hf]) (by simp +decide [s, ha]) (by simp [s]) hm (by lia) hfit
@@ -247,13 +238,7 @@ private theorem joinArgs_exec {w top free lp rp ln rn h : ℕ} (x : Data 21)
     (hhfit : h + 1 ≤ top) (hfit : Fits w top) :
     ∃ y, ExecBounded w top joinArgs x y 6 ∧ y.mem = x.mem ∧ y.regs node = free ∧
       y.regs len = ln + rn ∧ y.regs height = h + 1 ∧ y.regs tmp = rp := by
-  have fhi : Fits w (h + 1) := hfit.of_le hhfit
-  have flo : Fits w (lp + 1) := hfit.of_le hread.le
-  have fsz : Fits w (ln + rn) := hfit.of_le hsize
-  refine ⟨_, ExecBounded.seq (T₁ := 1) (T₂ := 5) (.bin ?_)
-    (.seq (T₁ := 1) (T₂ := 4) (.bin ?_) (.seq (T₁ := 1) (T₂ := 3) (.load ?_)
-      (.seq (T₁ := 1) (T₂ := 2) (.bin ?_) (.seq (T₁ := 1) (T₂ := 1) .copy .copy)))),
-    rfl, ?_, ?_, ?_, ?_⟩ <;> simp_all +decide [BinOp.eval]
+  wram_exec bounded [hf, hl, hroot, hh, hn, ho, hm]
 
 private theorem join_exec {w top free lp rp B : ℕ} (x : Data 21) (l r : Rope ℕ)
     (hregs : Constants B x) (hf : x.regs freep = free) (hl : x.regs leftp = lp)
@@ -433,20 +418,14 @@ private theorem node_control {w top k tL tR dL dR : ℕ} {x left right y : Data 
   let m := restore saved p left
   let q := resumeLeft p left
   have hdiv : ExecBounded w top (ram[ tmp ← count / two ]) x a 1 := by
-    simpa [a, BinOp.eval, hc, h2] using
-      (ExecBounded.bin (x := x) (L := top) (d := tmp) (i := count) (j := two) (f := .div)
-        (by simpa [BinOp.eval, hc, h2] using hfit.of_le (Nat.div_le_self k 2)))
+    wram_exec bounded [a, hc, h2]
   have hsub : ExecBounded w top (ram[ later ← count - tmp ]) a p 1 := by
-    simpa +decide [a, p, splitState, BinOp.eval, hc] using
-      (ExecBounded.bin (x := a) (L := top) (d := later) (i := count) (j := tmp) (f := .sub)
-        (by simpa +decide [a, BinOp.eval, hc] using hfit.of_le (Nat.sub_le k (k / 2))))
+    wram_exec bounded [a, p, splitState, hc]
   have hleft : ExecBounded (B := .standard) w top (ram[ count ← tmp ])
       p (p.set count (k / 2)) 1 := by
-    simpa +decide [p, splitState] using
-      (ExecBounded.copy (B := .standard) (w := w) (L := top) (x := p) (d := count) (s := tmp))
+    wram_exec bounded [p, splitState]
   have hsave : ExecBounded (B := .standard) w top (ram[ leftp ← node ]) m q 1 := by
-    simpa +decide [m, q, resumeLeft, restore_other] using
-      (ExecBounded.copy (B := .standard) (w := w) (L := top) (x := m) (d := leftp) (s := node))
+    wram_exec bounded [m, q, resumeLeft, restore_other]
   have hlater : m.regs later = k - k / 2 := by
     calc
       m.regs later = p.regs later := restore_saved saved p left 0
@@ -454,8 +433,7 @@ private theorem node_control {w top k tL tR dL dR : ℕ} {x left right y : Data 
   have hright : ExecBounded (B := .standard) w top (ram[ count ← later ])
       q (q.set count (k - k / 2)) 1 := by
     have readLater : q.regs later = k - k / 2 := (Data.set_regs_of_ne (by decide) _).trans hlater
-    simpa only [readLater] using
-      (ExecBounded.copy (B := .standard) (w := w) (L := top) (x := q) (d := count) (s := later))
+    wram_exec bounded [readLater]
   have htest : ¬(Cond.eq count one).Holds x := by simp only [Cond.holds_eq, hc, h1]; lia
   have he : Body.EvalNative w top saved body body x y
       (1 + (1 + (1 + tL + (1 + (1 + tR + (16 + 20) + 14)) + 14)) + 2)

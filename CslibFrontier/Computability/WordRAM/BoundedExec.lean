@@ -498,6 +498,24 @@ theorem loop_invariant_state_additive {σ : Type*} {code : Code B r} {C D : ℕ}
 
 end ExecBounded
 
+/-- Execute a straight-line frontier-bounded fragment. Supply register and memory facts in brackets.
+Loads and stores produce address bounds; register-only instructions use `wram_exec`. A final
+`simp`, `fits` and `lia` pass reduces the postcondition, cost and any outstanding bounds. -/
+macro "wram_exec " &"bounded" "[" args:Lean.Parser.Tactic.simpLemma,* "]" : tactic =>
+  `(tactic| (
+    -- For a specified output, make equality with it the postcondition.
+    try apply (exists_eq_right (p := Function.swap (ExecBounded _ _ _ _) _)).mp
+    eapply Exists.intro
+    apply And.intro
+    case' left =>
+      eapply ExecBounded.mono
+      repeat' first | eapply ExecBounded.seq | apply ExecBounded.load | apply ExecBounded.store
+                    | (apply ExecBounded.of_execWithin_regOnly (by decide)
+                       change ExecWithin _ (.op _) _ _ 1
+                       wram_exec [$args,*]
+                       all_goals try rfl)
+    all_goals simp +decide [BinOp.eval, $args,*] <;> first | fits | lia | skip))
+
 /-- `copyBank` executes within `k + 1` instructions under any address bound `L`. -/
 theorem copyBank_execBounded {k : ℕ} (src dst : Fin k → Fin r) (idle : Fin r)
     (hi : Function.Injective dst) (hd : ∀ i j, src i ≠ dst j) (w L : ℕ) (x : Data r) :
