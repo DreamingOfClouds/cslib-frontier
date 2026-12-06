@@ -70,7 +70,7 @@ theorem decode_eval_encodedTree_eq_none_iff (machine : MultiTapePTM k Bool State
 
 /-- Only a halted view with exactly the accepting output is accepting. -/
 @[expose] def acceptingView (v : View k State b) : Bool :=
-  v.1.1.isNone && decide (v.1.2.2 = OutputTrack.accept)
+  v.1.1.isNone && decide (v.1.2.2 = OutputSummary.accept)
 
 omit [NeZero b] in
 private theorem trueView_control (machine : MultiTapePTM k Bool State) (input : List Bool)
@@ -103,7 +103,7 @@ theorem accepting_eval_encodedTree_iff (machine : MultiTapePTM k Bool State)
     obtain ⟨hschedule, rfl⟩ := hgood
     simp only [Option.elim_some, acceptingView, trueView_control, Cfg.blockControl,
       Bool.and_eq_true, Option.isNone_iff_eq_none, decide_eq_true_eq,
-      OutputTrack.ofWord_eq_accept_iff, hschedule, true_and]
+      OutputSummary.ofList_eq_accept_iff, hschedule, true_and]
 
 /-- Specializing the decoded accepting root to the original deterministic machine. -/
 theorem accepting_eval_encodedTree_ofDeterministic_iff (M : MultiTapeTM k Bool State)

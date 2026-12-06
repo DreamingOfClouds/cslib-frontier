@@ -41,7 +41,7 @@ private theorem decision_trueView {k q : ℕ} {Q : Type}
   cases q with
   | zero => simp [decision, trueView, initialView, boundary, intervalStart_zero, Cfg.init]
   | succ q =>
-    simp only [decision, trueView, Cfg.blockControl, OutputTrack.ofWord_eq_accept_iff]
+    simp only [decision, trueView, Cfg.blockControl, OutputSummary.ofList_eq_accept_iff]
 
 /-- The functional value at the final boundary decides exactly for the actual schedule, and
 then gives the native boundary decision. -/

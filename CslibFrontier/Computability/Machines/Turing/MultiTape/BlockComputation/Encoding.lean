@@ -119,16 +119,16 @@ variable [NeZero b]
   cases cell <;> rfl
 
 /-- The source output track has three cases: empty, exactly `[true]`, and other. -/
-@[expose] def encodeTrack : OutputTrack → BitString 2
+@[expose] def encodeTrack : OutputSummary → BitString 2
   | .empty => ![false, false]
   | .accept => ![true, false]
   | .other => ![false, true]
 
 /-- Decode the output summary, assigning the unused word to `other`. -/
-@[expose] def decodeTrack (bits : BitString 2) : OutputTrack :=
+@[expose] def decodeTrack (bits : BitString 2) : OutputSummary :=
   if bits 1 then .other else if bits 0 then .accept else .empty
 
-@[simp] theorem decodeTrack_encodeTrack (track : OutputTrack) :
+@[simp] theorem decodeTrack_encodeTrack (track : OutputSummary) :
     decodeTrack (encodeTrack track) = track := by
   cases track <;> rfl
 
