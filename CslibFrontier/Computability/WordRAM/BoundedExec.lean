@@ -499,7 +499,7 @@ theorem loop_invariant_state_additive {σ : Type*} {code : Code B r} {C D : ℕ}
 end ExecBounded
 
 /-- Execute a straight-line frontier-bounded fragment. Supply register and memory facts in brackets.
-Loads and stores produce address bounds; register-only instructions use `wram_exec`. A final
+Loads and stores produce address bounds. Register-only instructions use `wram_exec`. A final
 `simp`, `fits` and `lia` pass reduces the postcondition, cost and any outstanding bounds. -/
 macro "wram_exec " &"bounded" "[" args:Lean.Parser.Tactic.simpLemma,* "]" : tactic =>
   `(tactic| (
@@ -510,6 +510,7 @@ macro "wram_exec " &"bounded" "[" args:Lean.Parser.Tactic.simpLemma,* "]" : tact
     case' left =>
       eapply ExecBounded.mono
       repeat' first | eapply ExecBounded.seq | apply ExecBounded.load | apply ExecBounded.store
+                    | exact ExecBoundedExact.skip.within
                     | (apply ExecBounded.of_execWithin_regOnly (by decide)
                        change ExecWithin _ (.op _) _ _ 1
                        wram_exec [$args,*]

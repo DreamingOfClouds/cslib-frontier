@@ -133,9 +133,7 @@ private theorem record_exec {w top a : ℕ} (fields : List (Fin 21)) (x : Data 2
       (∀ i : Fin fields.length, y.mem (a + i.val) = x.regs fields[i]) ∧
       ∀ d, d < a ∨ a + fields.length ≤ d → y.mem d = x.mem d := by
   induction fields generalizing x a with
-  | nil =>
-    refine ⟨x, ⟨0, le_rfl, Program.Exec.skip⟩, ?_, (fun i => Fin.elim0 i), by simp⟩
-    simp [← hf]
+  | nil => wram_exec bounded [record, ← hf]
   | cons field fields ih =>
     let m := (x.write a (x.regs field)).set freep (a + 1)
     have ha : a < top := by simp at hr; lia
