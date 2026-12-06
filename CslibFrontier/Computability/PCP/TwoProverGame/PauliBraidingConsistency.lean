@@ -210,7 +210,7 @@ abbrev pauliBraidingBasisBitMeasurement
     (basis : Bool) (checked dummy : Fin n → Bool) : 𝒜 :=
   (pauliBraidingBasisBitMeasurement measure basis checked dummy).observable
 
-omit [Nonempty (Fin n)] [StarModule ℂ 𝒜] [SelfAdjointDecompose 𝒜] in
+omit [Nonempty (Fin n)] [StarModule ℂ 𝒜] [SelfAdjointDecompose 𝒜] [NonnegSpectrumClass ℝ 𝒜] in
 /-- Averaging the binary consistency observable over the dummy gives a contraction. -/
 theorem star_pauliBraidingBasisObservable_average_mul_self_le_one
     [Module ℚ≥0 𝒜] [PosSMulMono ℚ≥0 𝒜]

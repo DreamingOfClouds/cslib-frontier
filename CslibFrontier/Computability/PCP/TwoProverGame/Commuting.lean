@@ -213,10 +213,12 @@ noncomputable def answers (S : CommutingStrategy X Y A B 𝒜) (x : X) (y : Y) :
     rw [← ENNReal.ofReal_sum_of_nonneg fun ab _ => S.prob_nonneg x y ab.1 ab.2,
       Fintype.sum_prod_type, S.sum_prob, ENNReal.ofReal_one]
 
+omit [NonnegSpectrumClass ℝ 𝒜] in
 theorem answers_apply (S : CommutingStrategy X Y A B 𝒜) (x : X) (y : Y) (a : A) (b : B) :
     S.answers x y (a, b) = ENNReal.ofReal (S.prob x y a b) := by
   rw [answers, PMF.ofFintype_apply]
 
+omit [NonnegSpectrumClass ℝ 𝒜] in
 /-- The distribution of relabeled answers is the pushforward of the original
 distribution at the corresponding questions. -/
 theorem answers_relabel {X' Y' A' B' : Type*} [Fintype A'] [Fintype B']
@@ -236,6 +238,7 @@ theorem answers_relabel {X' Y' A' B' : Type*} [Fintype A'] [Fintype B']
   rw [answers_apply, ENNReal.toReal_ofReal (S.prob_nonneg (qx x) (qy y) a' b')]
   by_cases ha : a = fa a' <;> by_cases hb : b = fb b' <;> simp_all [prob, eq_comm]
 
+omit [NonnegSpectrumClass ℝ 𝒜] in
 /-- Alice's answer marginal is her measurement law and is independent of Bob's question. -/
 theorem answers_map_fst (S : CommutingStrategy X Y A B 𝒜) (x : X) (y : Y) :
     (S.answers x y).map Prod.fst = (S.alice x).distribution S.state := by
@@ -248,6 +251,7 @@ theorem answers_map_fst (S : CommutingStrategy X Y A B 𝒜) (x : X) (y : Y) :
   simp only [prob, ← Complex.re_sum, ← map_sum, ← Finset.mul_sum, (S.bob y).sum_effect,
     mul_one, Measurement.prob]
 
+omit [NonnegSpectrumClass ℝ 𝒜] in
 /-- The successful mismatch of decoded measurements is the joint probability
 that the first decoded answer succeeds and differs from the second. -/
 theorem successfulMismatch_map_map_eq_event {C : Type*} [Fintype C] [DecidableEq C]
@@ -344,13 +348,16 @@ variable {X Y A B 𝒜 : Type*} (G : TwoProverGame X Y A B) [Fintype A] [Fintype
 noncomputable def commutingWinProb (S : CommutingStrategy X Y A B 𝒜) : ℝ :=
   G.answersWinProb S.answers
 
+omit [NonnegSpectrumClass ℝ 𝒜] in
 theorem commutingWinProb_nonneg (S : CommutingStrategy X Y A B 𝒜) : 0 ≤ G.commutingWinProb S :=
   G.answersWinProb_nonneg _
 
+omit [NonnegSpectrumClass ℝ 𝒜] in
 theorem commutingWinProb_le_one (S : CommutingStrategy X Y A B 𝒜) :
     G.commutingWinProb S ≤ 1 :=
   G.answersWinProb_le_one _
 
+omit [NonnegSpectrumClass ℝ 𝒜] in
 /-- The winning probability of a commuting-operator strategy:
 `∑_{x,y} π(x,y) ∑_{a,b} V(a,b|x,y) Re φ(P_x^a Q_y^b)`. -/
 theorem commutingWinProb_eq_sum [Fintype X] [Fintype Y]
@@ -359,6 +366,7 @@ theorem commutingWinProb_eq_sum [Fintype X] [Fintype Y]
       if G.accepts x y a b then S.prob x y a b else 0 :=
   G.answersWinProb_eq_sum_of_ofReal _ _ S.prob_nonneg S.answers_apply
 
+omit [NonnegSpectrumClass ℝ 𝒜] in
 /-- The winning probability of a commuting-operator strategy for CHSH in terms of its
 correlations. -/
 theorem commutingWinProb_chsh (S : CommutingStrategy Bool Bool Bool Bool 𝒜) :
@@ -390,6 +398,7 @@ theorem _root_.Cslib.PCP.CommutingStrategy.chsh_correlation_le
       (S.alice x₁).star_observable_mul_self_le_one (S.bob y₀).star_observable_mul_self_le_one
       (S.bob y₁).star_observable_mul_self_le_one
 
+omit [NonnegSpectrumClass ℝ 𝒜] in
 /-- **Tsirelson's bound** in the commuting-operator model: every commuting-operator strategy wins
 CHSH with probability at most `cos²(π/8)`. -/
 theorem commutingWinProb_chsh_le (S : CommutingStrategy Bool Bool Bool Bool 𝒜) :

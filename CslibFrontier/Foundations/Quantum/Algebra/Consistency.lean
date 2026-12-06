@@ -170,6 +170,7 @@ theorem sum_norm_sub_sq_eq_of_isProjective (φ : AlgState A) (P Q : Measurement 
   rw [← sum_re_effect_add_sub]
   exact sum_congr rfl fun a _ => by rw [norm_sub_effect_sq φ P Q a (h a), hP a, hQ a]
 
+omit [NonnegSpectrumClass ℝ A] in
 /-- **Consistency implies closeness**: if the effects of `P` and `Q` commute, then
 `∑_a ‖P_a - Q_a‖²_φ ≤ 2 - 2 · agreement`. -/
 theorem sum_norm_sub_sq_le (φ : AlgState A) (P Q : Measurement α A)
@@ -181,7 +182,7 @@ theorem sum_norm_sub_sq_le (φ : AlgState A) (P Q : Measurement α A)
   linarith only [φ.re_apply_mono (P.effect_mul_self_le a),
     φ.re_apply_mono (Q.effect_mul_self_le a)]
 
-omit [StarModule ℂ A] [SelfAdjointDecompose A] in
+omit [StarModule ℂ A] [SelfAdjointDecompose A] [NonnegSpectrumClass ℝ A] in
 /-- The sum of the squared effects of a measurement has state mass at most one. -/
 theorem sum_re_effect_sq_le_one (φ : AlgState A) (P : Measurement α A) :
     (∑ a, (φ (P.effect a * P.effect a)).re) ≤ 1 := by
@@ -220,6 +221,7 @@ theorem sum_norm_sub_sq_triangle (φ : AlgState A) (P Q R : Measurement α A) :
   exact hXY ▸ (pow_le_pow_left₀ (φ.norm_nonneg _) (φ.norm_add_le X Y) 2).trans
     (by nlinarith only [sq_nonneg (φ.norm X - φ.norm Y)])
 
+omit [NonnegSpectrumClass ℝ A] in
 /-- Measurements that agree with probability at least `1 - ε` have effects that are close in
 the state: `∑_a ‖P_a - Q_a‖²_φ ≤ 2ε`. -/
 theorem sum_norm_sub_sq_le_of_agreement (φ : AlgState A) (P Q : Measurement α A)
@@ -227,6 +229,7 @@ theorem sum_norm_sub_sq_le_of_agreement (φ : AlgState A) (P Q : Measurement α 
     ∑ a, φ.norm (P.effect a - Q.effect a) ^ 2 ≤ 2 * ε := by
   linarith [sum_norm_sub_sq_le φ P Q h]
 
+omit [NonnegSpectrumClass ℝ A] in
 /-- If two binary measurements have commuting effects, the squared distance between their
 observables is at most four times the probability that they disagree. -/
 theorem norm_observable_sub_sq_le (φ : AlgState A) (P Q : Measurement Bool A)
@@ -244,6 +247,7 @@ theorem norm_observable_sub_sq_le (φ : AlgState A) (P Q : Measurement Bool A)
   norm_num
   nlinarith
 
+omit [NonnegSpectrumClass ℝ A] in
 /-- The squared distance of a binary observable from the identity is bounded by
 four times its true outcome probability. -/
 theorem norm_observable_sub_one_sq_le (φ : AlgState A) (M : Measurement Bool A) :
