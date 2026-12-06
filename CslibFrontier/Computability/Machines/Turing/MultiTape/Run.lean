@@ -30,7 +30,7 @@ run paths and deterministic runs. The initial configuration is described in term
   `t` has halted with its output after any number of steps from `t` on.
 -/
 
-@[expose] public section
+public section
 
 namespace Turing
 
