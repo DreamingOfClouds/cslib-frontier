@@ -13,6 +13,8 @@ import CslibFrontier.Languages.Probabilistic.Norm
 import CslibFrontier.Languages.Probabilistic.Oracle.Simulation
 import CslibFrontier.Languages.Probabilistic.Oracle.Substitution.QueryCount
 import CslibFrontier.Languages.Probabilistic.Oracle.Substitution.RunWith
+import CslibFrontier.Languages.Probabilistic.Oracle.Support
+import CslibFrontier.Languages.Probabilistic.QueryCount.Support
 public import CslibFrontier.Languages.Probabilistic.Vector
 import CslibFrontier.Languages.Probabilistic.Vector.Perm
 import CslibFrontier.Probability.PMF.Bind
@@ -66,6 +68,8 @@ guessing argument of part (b). Guessing that slot costs precisely the number of 
   budgets for weighted signing and verification calls.
 * `Cslib.Crypto.multiKeyVqForgeExperimentWithSetup_le_mul_single`: a cap on the chosen key
   count bounds the loss of the reduction with setup.
+* `Cslib.Crypto.isCostBounded_multiKeyVqToSingleForgerWithSetup`: a shared query budget on the
+  possible continuations bounds the reduction with setup.
 
 ## References
 
@@ -444,6 +448,23 @@ def multiKeyVqToSingleForgerWithSetup {K M Tag : Type} (keyGen : ProbComp K)
     (setup : ProbComp (MultiKeyVqSetup M Tag)) : ProbOracleComp (forgeVqSpec M Tag) Unit := do
   let choice ← ProbOracleComp.sample setup
   multiKeyVqToSingleForger keyGen sign verify choice.forger
+
+/-- A weighted external query budget on the supported setup choices bounds the reduction.
+The key-count choice and the local key draws consume private randomness. -/
+theorem isCostBounded_multiKeyVqToSingleForgerWithSetup {K M Tag : Type}
+    (keyGen : ProbComp K) (sign : K → M → ProbComp Tag) (verify : K → M → Tag → Bool)
+    (setup : ProbComp (MultiKeyVqSetup M Tag)) {signCost verifyCost budget : ℕ}
+    (hBudget : ∀ choice ∈ setup.eval.support, OracleComp.IsCostBounded
+      (Sum.elim (fun _ => 0) (Sum.elim (fun _ => signCost) (fun _ => verifyCost)))
+      choice.forger budget) :
+    OracleComp.IsCostBounded
+      (Sum.elim (fun _ => 0) (Sum.elim (fun _ => signCost) (fun _ => verifyCost)))
+      (multiKeyVqToSingleForgerWithSetup keyGen sign verify setup) budget := by
+  let cost : M ⊕ (M × Tag) → ℕ := Sum.elim (fun _ => signCost) (fun _ => verifyCost)
+  simpa only [multiKeyVqToSingleForgerWithSetup, Nat.zero_add] using
+    (ProbOracleComp.isCostBounded_sample cost setup).bind_on_support fun choice hchoice =>
+      isCostBounded_multiKeyVqToSingleForger keyGen sign verify
+        (hBudget choice (ProbOracleComp.support_sample setup ▸ hchoice))
 
 /-- Concrete bounded-count step of [BonehShoup2023], Exercise 6.3(b), printed pp. 246–247.
 If the setup chooses at most `maxKeys` keys on every supported outcome, then the multi-key
