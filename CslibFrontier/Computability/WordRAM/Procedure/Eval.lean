@@ -22,7 +22,8 @@ an evaluation bound source work and count the greatest number of simultaneously 
 
 * `restore` takes the selected registers from the caller and all other registers and memory
   from the callee.
-* `Body.Eval` gives the source execution rules, indexed by a work budget and maximum depth.
+* `Body.Eval` uses unit-cost control, and `Body.EvalNative` uses the compiler's control costs.
+  They specialize the same evaluation rules and charge an embedded fragment by its own run time.
 
 ## Main results
 
@@ -52,29 +53,61 @@ noncomputable def restore (saved : Fin k ↪ Fin r) (parent child : Data r) : Da
 @[simp] theorem restore_mem (saved : Fin k ↪ Fin r) (parent child : Data r) :
     (restore saved parent child).mem = child.mem := by rfl
 
+/-- Charges for the five source control operations. An embedded native fragment retains its own
+bounded instruction count under either clock. -/
+structure ControlCosts where
+  /-- Returning from the current call. -/
+  ret : ℕ
+  /-- Re-entering the procedure in tail position. -/
+  tail : ℕ
+  /-- Taking the first branch. -/
+  yes : ℕ
+  /-- Taking the second branch. -/
+  no : ℕ
+  /-- Saving a frame and entering the child, excluding its argument code. -/
+  call : ℕ
+
+/-- In the source clock every control operation costs one. -/
+@[expose] def ControlCosts.source : ControlCosts := ⟨1, 1, 1, 1, 1⟩
+
+/-- Per-control-operation native bounds. The entry is first in the dispatch table, whereas a
+return may scan all of it. Calls pay for saving locals and returns pay for restoring them. -/
+@[expose] def Body.nativeCosts (k : ℕ) (root : Body r) : ControlCosts :=
+  { ret := 2 * (k + 1) + 3 * root.blocks.length + 5, tail := 5, yes := 1, no := 2,
+    call := 2 * (k + 1) + 8 }
+
 /-- Evaluation of a procedure body. A tail call restarts the entry with the current registers.
 An ordinary call saves the caller's registers *before* preparing the child's arguments. Work
 adds across siblings, while the depth takes their maximum. Every ordinary RAM fragment is
 charged by its frontier-bounded native execution. -/
-inductive Body.Eval (w base : ℕ) (saved : Fin k ↪ Fin r) (root : Body r) :
+inductive Body.EvalWith (cost : ControlCosts) (w base : ℕ) (saved : Fin k ↪ Fin r) (root : Body r) :
     Body r → Data r → Data r → ℕ → ℕ → Prop where
-  | ret {x : Data r} : Eval w base saved root .ret x x 1 0
-  | tail {x y : Data r} {t h : ℕ} : Eval w base saved root root x y t h →
-      Eval w base saved root .tail x y (t + 1) h
+  | ret {x : Data r} : EvalWith cost w base saved root .ret x x cost.ret 0
+  | tail {x y : Data r} {t h : ℕ} : EvalWith cost w base saved root root x y t h →
+      EvalWith cost w base saved root .tail x y (t + cost.tail) h
   | exec {x y : Data r} {a : ℕ} {next : Body r} {z : Data r} {t h : ℕ}
       {code : Code .standard r} : ExecBounded w base code x y a →
-      Eval w base saved root next y z t h →
-      Eval w base saved root (.exec code next) x z (a + t) h
+      EvalWith cost w base saved root next y z t h →
+      EvalWith cost w base saved root (.exec code next) x z (a + t) h
   | branch_pos {cond : Cond r} {x y : Data r} {yes no : Body r} {t h : ℕ} :
-       cond.Holds x → Eval w base saved root yes x y t h →
-      Eval w base saved root (.branch cond yes no) x y (t + 1) h
+       cond.Holds x → EvalWith cost w base saved root yes x y t h →
+      EvalWith cost w base saved root (.branch cond yes no) x y (t + cost.yes) h
   | branch_neg {cond : Cond r} {x y : Data r} {yes no : Body r} {t h : ℕ} :
-       ¬cond.Holds x → Eval w base saved root no x y t h →
-      Eval w base saved root (.branch cond yes no) x y (t + 1) h
+       ¬cond.Holds x → EvalWith cost w base saved root no x y t h →
+      EvalWith cost w base saved root (.branch cond yes no) x y (t + cost.no) h
   | call {prepare : Code .standard r} {x a : Data r} {p : ℕ} {b : Data r} {t₁ h₁ : ℕ}
       {resume : Body r} {z : Data r} {t₂ h₂ : ℕ} :
-      ExecBounded w base prepare x a p → Eval w base saved root root a b t₁ h₁ →
-      Eval w base saved root resume (restore saved x b) z t₂ h₂ →
-      Eval w base saved root (.call prepare resume) x z (p + t₁ + t₂ + 1) (max (h₁ + 1) h₂)
+      ExecBounded w base prepare x a p → EvalWith cost w base saved root root a b t₁ h₁ →
+      EvalWith cost w base saved root resume (restore saved x b) z t₂ h₂ →
+      EvalWith cost w base saved root (.call prepare resume) x z
+        (p + t₁ + t₂ + cost.call) (max (h₁ + 1) h₂)
+
+/-- Source work, with unit-cost control operations and native fragment budgets. -/
+abbrev Body.Eval (w base : ℕ) (saved : Fin k ↪ Fin r) (root : Body r) :=
+  Body.EvalWith ControlCosts.source w base saved root
+
+/-- Native instruction budget before the one-time setup and first dispatch. -/
+abbrev Body.EvalNative (w base : ℕ) (saved : Fin k ↪ Fin r) (root : Body r) :=
+  Body.EvalWith (root.nativeCosts k) w base saved root
 
 end Cslib.WordRAM.Procedure

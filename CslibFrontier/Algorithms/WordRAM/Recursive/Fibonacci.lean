@@ -119,10 +119,10 @@ theorem eval {w base : ℕ} (n : ℕ) (x : Data 5) (hx : x.regs arg = n)
         (ExecBounded.bin (f := .add) (d := result) (i := first) (j := result) (x := q) (L := base)
           (by simpa [BinOp.eval, sum] using hf))
     have htest : ¬(Cond.lt arg two).Holds x := by simp [Cond.Holds, hx, h₂]
-    have run := Body.Eval.branch_neg (yes := Body.exec (ram[ result ← arg ]) .ret) htest
+    have run := Body.EvalWith.branch_neg (yes := Body.exec (ram[ result ← arg ]) .ret) htest
       (.call prep₁ run₁ (.exec saveFirst (.call prep₂ run₂ (.exec add .ret))))
     refine ⟨q.set result (Nat.fib (m + 2)), t₁ + t₂ + 8, ?_, ?_, by simp, ?_, ?_, ?_⟩
-    · convert run using 1 <;> simp [body]
+    · convert run using 1 <;> simp [body, ControlCosts.source]
       lia
     · rw [Nat.fib_add_two (n := m + 1)]
       lia

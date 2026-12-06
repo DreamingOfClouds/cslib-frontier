@@ -39,13 +39,25 @@ takes the maximum of the child's depth plus one and the continuation's depth. Th
 [in-place reversal](../../CslibFrontier/Algorithms/WordRAM/Recursive/Reverse.lean) uses zero
 saved frames, including on long arrays.
 
-Apply `Body.Eval.execWithin` to recover the final client registers and heap below the stack base, or `Body.Eval.executes`
-to halt with a scalar result. Supply a register holding the stack base and prove that the
+Use `Body.Eval.execWithin` for the compiled code fragment or `Body.Eval.executes`
+for a program that halts with its scalar result. The fragment theorem recovers the client registers
+and heap below the stack. Its `Ready.high` field preserves the caller’s original memory from
+`base + depth * (k + 1)` onward. Supply a register holding the stack base and prove that the
 frame width, largest runtime label, and one-past-stack address fit the word width. A frame
 uses one word per saved register plus one for the return label. The dispatcher scans a finite
 table of return sites, so instruction overhead per unit of source work depends on the
 procedure and its saved bank. [Compiler bound](../../CslibFrontier/Computability/WordRAM/Procedure/Compile.lean)
 and [flat program size bound](../../CslibFrontier/Computability/WordRAM/Procedure/Size.lean).
+
+For an algorithm with an instruction-count contract, prove `Body.EvalNative` with the same
+evaluation rules. Each embedded fragment contributes its native budget once. Calls, returns and
+dispatch contribute their own costs. `Body.EvalNative.execWithin` then adds ten instructions for
+setup and entry. The [rope builder](../../CslibFrontier/DataStructure/Rope/WordRAM/OfList.lean)
+uses this rule to charge for each copied word and each suspended call separately.
+
+A native controller that needs a custom frame layout can compose its
+actual guarded loop iterations with `LoopPrefix.trans` and close the final guard with
+`LoopPrefix.finish`. [Native loop prefixes](../../CslibFrontier/Computability/WordRAM/LoopPrefix.lean)
 
 ## Write the contract before the proof
 

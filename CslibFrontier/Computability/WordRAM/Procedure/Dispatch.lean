@@ -63,7 +63,7 @@ private theorem execWithin_dispatchFrom (saved : Fin k ↪ Fin r) (start : ℕ)
     (idx : table[i]? = some b) (phase : u.regs phaseReg = start + i)
     (fit : Fits w (start + i))
     (run : ExecWithin w (b.emit saved) (u.set testReg (start + i)) z T) :
-    ExecWithin w (dispatchFrom saved start table) u z (3 * table.length + T) := by
+    ExecWithin w (dispatchFrom saved start table) u z (3 * i + 2 + T) := by
   induction table generalizing i start u with
   | nil => simp at idx
   | cons head rest ih =>
@@ -84,16 +84,16 @@ private theorem execWithin_dispatchFrom (saved : Fin k ↪ Fin r) (start : ℕ)
       have offset : start + 1 + i = start + (i + 1) := by lia
       have step := ih (u := u.set testReg start) (start + 1) idx (hp.trans offset.symm)
         (offset ▸ fit) (by simpa only [offset, Data.set_set] using run)
-      exact (write.seq (ExecWithin.branch_neg hc step)).mono (by simp; lia)
+      exact (write.seq (ExecWithin.branch_neg hc step)).mono (by lia)
 
 /-- An execution of the selected block after installing its test label extends to a dispatcher
-execution, paying at most three instructions per table entry. -/
+execution, paying three instructions per skipped entry and two for the match. -/
 theorem execWithin_dispatch {saved : Fin k ↪ Fin r} {table : List (Block r)}
     {i : ℕ} {b : Block r} {u z : Data (r + 8)} {T : ℕ}
     (idx : table[i]? = some b) (phase : u.regs phaseReg = i + 1)
     (fit : Fits w (i + 1))
     (run : ExecWithin w (b.emit saved) (u.set testReg (i + 1)) z T) :
-    ExecWithin w (dispatch saved table) u z (3 * table.length + T) := by
+    ExecWithin w (dispatch saved table) u z (3 * i + 2 + T) := by
   apply execWithin_dispatchFrom saved 1 idx
   · simpa [Nat.add_comm] using phase
   · simpa [Nat.add_comm] using fit

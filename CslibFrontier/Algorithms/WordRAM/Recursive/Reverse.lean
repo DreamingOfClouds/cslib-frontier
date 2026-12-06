@@ -82,9 +82,9 @@ theorem eval {w base a b : ℕ} (x : Data 5) (ha : x.regs lo = a) (hb : x.regs h
   · obtain ⟨s, hr, hsa, hsb, ho, hmem⟩ := swapEnds_exec x ha hb h₁ hlt hbound hfit
     obtain ⟨y, t, rec, cost, result⟩ := eval (w := w) (base := base) (a := a + 1) (b := b - 1)
       s hsa hsb ho (by lia) (hfit.of_le (Nat.sub_le b 1))
-    refine ⟨y, _, Body.Eval.branch_pos (by simpa [Cond.Holds, ha, hb] using hlt)
+    refine ⟨y, _, Body.EvalWith.branch_pos (by simpa [Cond.Holds, ha, hb] using hlt)
       (.exec hr (.tail rec)), ?_, ?_⟩
-    · lia
+    · simp only [ControlCosts.source]; lia
     · intro i
       rw [result, hmem]
       by_cases leftEnd : i = a <;> by_cases rightEnd : i = b <;>
