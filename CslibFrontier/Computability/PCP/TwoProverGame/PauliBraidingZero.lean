@@ -259,6 +259,7 @@ private theorem weighted_norm_zero_sub_one_le
   refine (div_le_div_of_nonneg_right hnorm (Nat.cast_nonneg _)).trans ?_
   rw [mul_div_assoc]; linarith only [h]
 
+omit [NonnegSpectrumClass ℝ 𝒜] in
 /-- The full uniform average of squared consistency distances of the basis observables
 is controlled by consistency rejection on the nonzero strings and linearity rejection at
 zero. Both branch scores use the very same commuting strategy. -/
