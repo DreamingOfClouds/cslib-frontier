@@ -46,6 +46,8 @@ witnesses:
   The first-win observer skips the replay and retains the first of two winning slots.
   The fixed-slot reduction credits the cross-slot replay only when the challenger serves
   the winning slot.
+* **Adversary-chosen key count:** a private coin selects a same-slot replay at one key
+  or a winning cross-slot replay at two keys, giving win probability one half.
 * **PRF MAC instantiation:** `PseudorandomFunction.sufCmaVq_prfMAC`,
   `succProbability_sufCmaVqGame_prfMAC_le`, and `MACScheme.sufCmaVq_iff_sufCma`.
 -/
@@ -53,7 +55,7 @@ witnesses:
 namespace CslibFrontierTests.Crypto.MACVerificationQueries
 
 open Cslib Cslib.Crypto Cslib.Probability Turing.MultiTapeTM
-open scoped NNReal
+open scoped ENNReal NNReal
 
 /-- Always-accepting test MAC scheme (`verify _ _ _ = true`). -/
 private noncomputable def alwaysAcceptMAC : MACScheme where
@@ -346,6 +348,24 @@ example (slot : Fin 2) :
   exact (ProbOracleComp.isCostBounded_query (spec := forgeVqSpec (Fin 2 × Unit) Bool)
     cost (.inl (0, ()))).bind fun tag =>
       (ProbOracleComp.isCostBounded_query cost (.inr ((slot, ()), tag))).bind fun _ => .pure () 0
+
+private def chooseReplay (coin : Fin 2) : MultiKeyVqSetup Unit Bool :=
+  if coin = 0 then
+    ⟨0, do
+      let tag ← ProbOracleComp.query (Sum.inl ((0 : Fin 1), ()))
+      let _ ← ProbOracleComp.query (Sum.inr ((0, ()), tag))
+      return ()⟩
+  else ⟨1, replayAtKey 1⟩
+
+example :
+    (multiKeyVqForgeExperimentWithSetup (pure ()) (fun _ _ : Unit => pure true)
+      (fun _ _ tag => tag) (chooseReplay <$> ProbComp.unifFin 1)).eval true = (2 : ℝ≥0∞)⁻¹ := by
+  simp only [multiKeyVqForgeExperimentWithSetup, pmf_norm, ProbComp.eval_unifFin]
+  rw [PMF.bind_apply, tsum_fintype, Fin.sum_univ_two]
+  simp only [chooseReplay, multiKeyVqForgeExperiment, vqForgeExperiment, pmf_norm,
+    ProbOracleComp.eval_runState]
+  simp [PMF.uniformOfFintype_apply, OracleComp.replicateFin_eq_pi, replayAtKey, vqOracle,
+    Signer.ofSign, freshPair, runWith_norm, pmf_norm]
 
 /-! ### Asymptotic client instantiations -/
 

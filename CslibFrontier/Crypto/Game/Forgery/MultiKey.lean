@@ -16,17 +16,20 @@ import CslibFrontier.Languages.Probabilistic.Oracle.Substitution.RunWith
 public import CslibFrontier.Languages.Probabilistic.Vector
 import CslibFrontier.Languages.Probabilistic.Vector.Perm
 import CslibFrontier.Probability.PMF.Bind
+import CslibFrontier.Probability.PMF.DensityBounds
 import CslibFrontier.Probability.PMF.UniformPoint
 
 /-!
 # The multi-key MAC verification game
 
-A fixed-count step of [BonehShoup2023], Exercise 6.3(a), printed pp. 246–247. The challenger
-samples independent secret keys and uses each query's index to select its key. Freshness is
+The multi-key verification game of [BonehShoup2023], Exercise 6.3(a), printed pp. 246–247,
+at a fixed count or after the adversary chooses a positive count. The challenger samples
+independent secret keys and uses each query's index to select its key. Freshness is
 relative to signing replies under that index. Lean's `vqOracle` returns a verification verdict
 on every pair and counts only fresh accepted pairs as wins. Attack Game 6.2 (printed p. 221)
 admits only verification pairs absent from the signing log. The exercise lets the adversary
-choose the key count before its queries. Here the count is an experiment parameter.
+choose the key count before its queries. The setup experiment makes that choice before drawing
+the keys and retains the continuation chosen with it.
 
 Recording the slot of the first fresh accepted verification gives the event used in the
 guessing argument of part (b). Guessing that slot costs precisely the number of keys.
@@ -43,6 +46,9 @@ guessing argument of part (b). Guessing that slot costs precisely the number of 
 * `Cslib.Crypto.multiKeyVqToSingleForgerAt`: forward a specified slot to a single-key challenger.
 * `Cslib.Crypto.multiKeyVqToSingleForger`: choose the forwarded slot uniformly and sample
   the other keys independently.
+* `Cslib.Crypto.multiKeyVqForgeExperimentWithSetup`: let the adversary choose a positive
+  key count and its continuation before generating keys.
+* `Cslib.Crypto.multiKeyVqToSingleForgerWithSetup`: run the same setup in a single-key reduction.
 
 ## Main results
 
@@ -58,6 +64,8 @@ guessing argument of part (b). Guessing that slot costs precisely the number of 
   at most the number of slots times the single-key reduction's win probability.
 * `Cslib.Crypto.isCostBounded_multiKeyVqToSingleForger`: the reduction preserves pathwise
   budgets for weighted signing and verification calls.
+* `Cslib.Crypto.multiKeyVqForgeExperimentWithSetup_le_mul_single`: a cap on the chosen key
+  count bounds the loss of the reduction with setup.
 
 ## References
 
@@ -411,5 +419,55 @@ theorem multiKeyVqForgeExperiment_le_mul_single {K M Tag : Type} [Inhabited Tag]
   simp only [ProbComp.eval_bind, ProbComp.eval_pure]
   refine Probability.PMF.bind_apply_mono_on_support _ true fun slot _ => ?_
   simpa only [pmf_norm, ← PMF.bind_pure_comp] using firstWinGuess_le_slot slot keyGen sign verify A
+
+/-! ### Adversary-chosen key counts -/
+
+/-- The adversary's initial choice of a positive key count and an oracle program for that count.
+The program can retain private information from the same setup that chose the count. -/
+structure MultiKeyVqSetup (M Tag : Type) where
+  /-- Number of keys beyond the first. The total key count is `additionalKeys + 1`. -/
+  additionalKeys : ℕ
+  /-- The continuation with signing and verification access at each chosen slot. -/
+  forger : ProbOracleComp (forgeVqSpec (Fin (additionalKeys + 1) × M) Tag) Unit
+
+/-- Run the adversary's setup before sampling the chosen positive number of keys. -/
+def multiKeyVqForgeExperimentWithSetup {K M Tag : Type} [Inhabited Tag] [DecidableEq M]
+    [DecidableEq Tag] (keyGen : ProbComp K) (sign : K → M → ProbComp Tag)
+    (verify : K → M → Tag → Bool) (setup : ProbComp (MultiKeyVqSetup M Tag)) : Experiment := do
+  let choice ← setup
+  multiKeyVqForgeExperiment keyGen sign verify choice.forger
+
+/-- Sample the adversary's setup privately and route one uniformly guessed slot of the
+selected continuation to the single-key challenger. -/
+def multiKeyVqToSingleForgerWithSetup {K M Tag : Type} (keyGen : ProbComp K)
+    (sign : K → M → ProbComp Tag) (verify : K → M → Tag → Bool)
+    (setup : ProbComp (MultiKeyVqSetup M Tag)) : ProbOracleComp (forgeVqSpec M Tag) Unit := do
+  let choice ← ProbOracleComp.sample setup
+  multiKeyVqToSingleForger keyGen sign verify choice.forger
+
+/-- Concrete bounded-count step of [BonehShoup2023], Exercise 6.3(b), printed pp. 246–247.
+If the setup chooses at most `maxKeys` keys on every supported outcome, then the multi-key
+win probability is at most `maxKeys` times that of the single-key reduction. -/
+theorem multiKeyVqForgeExperimentWithSetup_le_mul_single {K M Tag : Type} [Inhabited Tag]
+    [DecidableEq M] [DecidableEq Tag] (keyGen : ProbComp K) (sign : K → M → ProbComp Tag)
+    (verify : K → M → Tag → Bool) (setup : ProbComp (MultiKeyVqSetup M Tag)) (maxKeys : ℕ)
+    (hKeys : ∀ choice ∈ setup.eval.support, choice.additionalKeys + 1 ≤ maxKeys) :
+    (multiKeyVqForgeExperimentWithSetup keyGen sign verify setup).eval true ≤
+      (maxKeys : ℝ≥0∞) *
+        (vqForgeExperiment (((), ·) <$> keyGen) (Signer.ofSign sign) (fun () => verify)
+          (fun () => multiKeyVqToSingleForgerWithSetup keyGen sign verify setup)).eval true := by
+  have hLaw :
+      (vqForgeExperiment (((), ·) <$> keyGen) (Signer.ofSign sign) (fun () => verify)
+        (fun () => multiKeyVqToSingleForgerWithSetup keyGen sign verify setup)).eval =
+        setup.eval.bind fun choice =>
+          (vqForgeExperiment (((), ·) <$> keyGen) (Signer.ofSign sign) (fun () => verify)
+            (fun () => multiKeyVqToSingleForger keyGen sign verify choice.forger)).eval := by
+    simp only [multiKeyVqToSingleForgerWithSetup, vqForgeExperiment, pmf_norm,
+      ProbOracleComp.eval_runState, ProbOracleComp.runWith_sample_bind]
+    exact PMF.bind_comm _ _ _
+  rw [hLaw, multiKeyVqForgeExperimentWithSetup, ProbComp.eval_bind]
+  refine Probability.PMF.bind_apply_le_mul_bind_apply_on_support _ fun choice hchoice => ?_
+  exact (multiKeyVqForgeExperiment_le_mul_single keyGen sign verify choice.forger).trans
+    (mul_le_mul_of_nonneg_right (Nat.cast_le.mpr (hKeys choice hchoice)) zero_le)
 
 end Cslib.Crypto
