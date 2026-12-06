@@ -24,6 +24,10 @@ weak.linter.checkInitImports = false
 weak.linter.allScriptsDocumented = false
 # this is currently not extensible for unicode not used in Mathlib
 weak.linter.unicodeLinter = false
+# Not copied from cslib: Mathlib's standard set now warns on every command over 200 code lines.
+# Declarations here that exceed it predate the linter and are shortened under the long-proof
+# program (policy/workflow.md, "Targeting long proofs"); adopting the linter is tracked separately.
+weak.linter.longDeclaration = false
 # Stricter than cslib, as in Mathlib: every variable is bound explicitly. Code that compiles here
 # compiles unchanged under cslib's default.
 autoImplicit = false

@@ -92,7 +92,7 @@ theorem mk_apply (p : R[X]) : mk r p = Ideal.Quotient.mk (Ideal.span {(X : R[X])
 @[elab_as_elim]
 theorem induction_on {P : Truncated R r → Prop} (x : Truncated R r) (hp : ∀ p : R[X], P (mk r p)) :
     P x :=
-  Quotient.inductionOn' x fun p => hp p
+  Quotient.inductionOn x fun p => hp p
 
 /-- Two polynomials have the same image in `Truncated R r` iff their coefficients below `r`
 agree. -/
