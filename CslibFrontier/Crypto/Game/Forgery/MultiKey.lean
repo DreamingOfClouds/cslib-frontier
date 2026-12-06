@@ -11,6 +11,7 @@ public import CslibFrontier.Crypto.Game.Forgery.VerificationQueries
 public import CslibFrontier.Languages.Probabilistic.Oracle.Substitution
 import CslibFrontier.Languages.Probabilistic.Norm
 import CslibFrontier.Languages.Probabilistic.Oracle.Simulation
+import CslibFrontier.Languages.Probabilistic.Oracle.Substitution.QueryCount
 import CslibFrontier.Languages.Probabilistic.Oracle.Substitution.RunWith
 public import CslibFrontier.Languages.Probabilistic.Vector
 import CslibFrontier.Languages.Probabilistic.Vector.Perm
@@ -54,6 +55,8 @@ guessing argument of part (b). Guessing that slot costs precisely the number of 
   has the same win law as monitoring that slot in the multi-key game.
 * `Cslib.Crypto.multiKeyVqForgeExperiment_le_mul_single`: the multi-key win probability is
   at most the number of slots times the single-key reduction's win probability.
+* `Cslib.Crypto.isCostBounded_multiKeyVqToSingleForger`: the reduction preserves pathwise
+  budgets for weighted signing and verification calls.
 
 ## References
 
@@ -348,6 +351,41 @@ def multiKeyVqToSingleForger {K M Tag : Type} {count : ℕ} (keyGen : ProbComp K
   let slot ← ProbOracleComp.sample (ProbComp.unifFin count)
   let localKeys ← ProbOracleComp.sample (OracleComp.replicateFin count keyGen)
   multiKeyVqToSingleForgerAt slot localKeys sign verify A
+
+/-- The uniform-guess reduction keeps any pathwise external-query budget that charges
+`signCost` for signing and `verifyCost` for verification. The choice of slot, key setup,
+and local signing use private samples. -/
+theorem isCostBounded_multiKeyVqToSingleForger {K M Tag : Type} {count : ℕ}
+    (keyGen : ProbComp K) (sign : K → M → ProbComp Tag) (verify : K → M → Tag → Bool)
+    {A : ProbOracleComp (forgeVqSpec (Fin (count + 1) × M) Tag) Unit}
+    {signCost verifyCost budget : ℕ}
+    (hA : OracleComp.IsCostBounded
+      (Sum.elim (fun _ => 0) (Sum.elim (fun _ => signCost) (fun _ => verifyCost))) A budget) :
+    OracleComp.IsCostBounded
+      (Sum.elim (fun _ => 0) (Sum.elim (fun _ => signCost) (fun _ => verifyCost)))
+      (multiKeyVqToSingleForger keyGen sign verify A) budget := by
+  let cost : M ⊕ (M × Tag) → ℕ := Sum.elim (fun _ => signCost) (fun _ => verifyCost)
+  have hslot (slot : Fin (count + 1)) (localKeys : Fin count → K) :
+      OracleComp.IsCostBounded (Sum.elim (fun _ => 0) cost)
+        (multiKeyVqToSingleForgerAt slot localKeys sign verify A) budget := by
+    apply ProbOracleComp.isCostBounded_simulate (cost' := cost) _ hA
+    intro q
+    rcases q with ⟨i, m⟩ | ⟨⟨i, m⟩, tag⟩
+    · rcases slot.eq_self_or_eq_succAbove i with rfl | ⟨j, rfl⟩
+      · simp only [singleSlotHandler, Fin.insertNth_apply_same]
+        exact ProbOracleComp.isCostBounded_query cost (Sum.inl m)
+      · simp only [singleSlotHandler, Fin.insertNth_apply_succAbove]
+        exact (ProbOracleComp.isCostBounded_sample cost (sign (localKeys j) m)).mono
+          (Nat.zero_le signCost)
+    · rcases slot.eq_self_or_eq_succAbove i with rfl | ⟨j, rfl⟩
+      · simp only [singleSlotHandler, Fin.insertNth_apply_same]
+        exact ProbOracleComp.isCostBounded_query cost (Sum.inr (m, tag))
+      · simp only [singleSlotHandler, Fin.insertNth_apply_succAbove]
+        exact .pure _ _
+  simpa only [multiKeyVqToSingleForger, Nat.zero_add] using
+    (ProbOracleComp.isCostBounded_sample cost (ProbComp.unifFin count)).bind fun slot =>
+      (ProbOracleComp.isCostBounded_sample cost (OracleComp.replicateFin count keyGen)).bind
+        (hslot slot)
 
 /-- Concrete fixed-count reduction bound for the guessing argument of [BonehShoup2023],
 Exercise 6.3(b), printed pp. 246–247. The wrapper forwards the challenged slot throughout the

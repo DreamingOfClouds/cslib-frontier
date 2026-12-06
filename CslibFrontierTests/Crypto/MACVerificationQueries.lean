@@ -334,6 +334,19 @@ example (slot : Fin 2) :
   simp [OracleComp.replicateFin_eq_pi, replayAtKey, recordWinningSlots, vqOracle, Signer.ofSign,
     freshPair, runWith_norm, pmf_norm]
 
+example (slot : Fin 2) :
+    OracleComp.IsCostBounded (Sum.elim (fun _ => 0) (Sum.elim (fun _ => 2) (fun _ => 3)))
+      (multiKeyVqToSingleForger (pure ()) (fun _ _ : Unit => pure true) (fun _ _ tag => tag)
+        (replayAtKey slot)) 5 := by
+  apply isCostBounded_multiKeyVqToSingleForger
+  let cost : (Fin 2 × Unit) ⊕ ((Fin 2 × Unit) × Bool) → ℕ :=
+    Sum.elim (fun _ => 2) (fun _ => 3)
+  change OracleComp.IsCostBounded (Sum.elim (fun _ => 0) cost) (replayAtKey slot) 5
+  unfold replayAtKey
+  exact (ProbOracleComp.isCostBounded_query (spec := forgeVqSpec (Fin 2 × Unit) Bool)
+    cost (.inl (0, ()))).bind fun tag =>
+      (ProbOracleComp.isCostBounded_query cost (.inr ((slot, ()), tag))).bind fun _ => .pure () 0
+
 /-! ### Asymptotic client instantiations -/
 
 example {family : List Bool → List Bool → List Bool} (hprf : PseudorandomFunction family) :
