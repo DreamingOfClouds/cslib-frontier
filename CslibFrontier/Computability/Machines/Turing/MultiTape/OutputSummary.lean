@@ -62,10 +62,19 @@ lemma ofList_true : ofList [true] = .accept := rfl
 lemma ofList_false : ofList [false] = .other := rfl
 
 /-- A canonical representative word realizing a given `OutputSummary`. -/
-@[simp] def toList : OutputSummary → List Bool
+def toList : OutputSummary → List Bool
   | .empty => []
   | .accept => [true]
   | .other => [false]
+
+@[simp]
+lemma toList_empty : toList .empty = [] := rfl
+
+@[simp]
+lemma toList_accept : toList .accept = [true] := rfl
+
+@[simp]
+lemma toList_other : toList .other = [false] := rfl
 
 @[simp]
 lemma ofList_toList (o : OutputSummary) : ofList o.toList = o := by
