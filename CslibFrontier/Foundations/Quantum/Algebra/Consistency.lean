@@ -105,6 +105,7 @@ theorem sum_re_effect_mul_effect {β : Type*} [Fintype β]
 variable [TopologicalSpace A] [ContinuousFunctionalCalculus ℝ A IsSelfAdjoint]
   [NonnegSpectrumClass ℝ A]
 
+omit [NonnegSpectrumClass ℝ A] in
 /-- The agreement of commuting measurements is at most their total joint mass. -/
 theorem agreement_le_one (φ : AlgState A) (P Q : Measurement α A)
     (h : ∀ a b, Commute (P.effect a) (Q.effect b)) : agreement φ P Q ≤ 1 := by
@@ -115,6 +116,7 @@ theorem agreement_le_one (φ : AlgState A) (P Q : Measurement α A)
         (fun b _ => φ.re_apply_nonneg ((h a b).mul_nonneg (P.nonneg a) (Q.nonneg b))) (mem_univ a)
     _ = _ := sum_re_effect_mul_effect φ P Q
 
+omit [NonnegSpectrumClass ℝ A] in
 /-- An element between `0` and `1` satisfies `e² ≤ e`. -/
 theorem _root_.Cslib.Quantum.mul_self_le_self_of_nonneg_of_le_one {e : A} (h0 : 0 ≤ e)
     (h1 : e ≤ 1) : e * e ≤ e := by

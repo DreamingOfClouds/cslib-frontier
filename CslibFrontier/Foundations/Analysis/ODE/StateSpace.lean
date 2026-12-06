@@ -352,7 +352,7 @@ theorem IsSolutionOn.output_eq {T : ℝ} (hx : S.IsSolutionOn u x (Icc 0 T))
       (Icc_subset_Icc_right ht.2)
   rw [hx.eq_Icc hu ht, mulVec_add, add_right_comm]
   congr 1
-  simpa only [LinearMap.coe_toContinuousLinearMap', Matrix.toLin'_apply, Function.comp_apply,
+  simpa only [LinearMap.coe_toContinuousLinearMap', Matrix.mulVecLin_apply, Function.comp_apply,
     id, responseKernel_eq, ← mulVec_mulVec] using
     ((LinearMap.toContinuousLinearMap (Matrix.toLin' S.C)).intervalIntegral_comp_comm hint).symm
 

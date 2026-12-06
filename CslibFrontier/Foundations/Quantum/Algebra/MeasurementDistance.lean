@@ -42,6 +42,7 @@ private theorem sum_abs_re_apply_star_mul_le {γ : Type*} [Fintype γ] (φ : Alg
   (sum_le_sum fun i _ => (Complex.abs_re_le_norm _).trans (φ.norm_apply_star_mul_le (u i) (v i)))
     |>.trans (Real.sum_mul_le_sqrt_mul_sqrt _ _ _)
 
+omit [NonnegSpectrumClass ℝ A] in
 /-- Cauchy–Schwarz for a sum of coefficients weighted by the effects of a measurement. -/
 private theorem sum_abs_re_apply_star_mul_effect_mul_le (φ : AlgState A) (M : Measurement β A)
     (u v : α → A) :

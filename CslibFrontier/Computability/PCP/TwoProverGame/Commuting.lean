@@ -197,6 +197,7 @@ variable [Ring 𝒜] [StarRing 𝒜] [PartialOrder 𝒜] [StarOrderedRing 𝒜] 
   [TopologicalSpace 𝒜] [ContinuousFunctionalCalculus ℝ 𝒜 IsSelfAdjoint]
   [NonnegSpectrumClass ℝ 𝒜]
 
+omit [NonnegSpectrumClass ℝ 𝒜] in
 theorem effect_mul_effect_nonneg (S : CommutingStrategy X Y A B 𝒜) (x : X) (y : Y) (a : A)
     (b : B) : 0 ≤ (S.alice x).effect a * (S.bob y).effect b :=
   Commute.mul_nonneg ((S.alice x).nonneg a) ((S.bob y).nonneg b) (S.commute x y a b)

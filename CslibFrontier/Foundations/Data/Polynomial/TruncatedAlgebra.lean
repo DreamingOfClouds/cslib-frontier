@@ -629,7 +629,7 @@ def equivAdjoinRoot (R : Type*) [CommRing R] (r : ℕ) :
         rfl
     map_mul' := (toAdjoinRootAlgHom R r).map_mul
     map_add' := (toAdjoinRootAlgHom R r).map_add
-    commutes' := (toAdjoinRootAlgHom R r).commutes }
+    map_smul' := map_smul (toAdjoinRootAlgHom R r) }
 
 @[simp]
 theorem equivAdjoinRoot_mk (R : Type*) [CommRing R] (r : ℕ) (p : R[X]) :

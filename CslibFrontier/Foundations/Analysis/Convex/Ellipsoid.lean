@@ -13,6 +13,7 @@ public import Mathlib.MeasureTheory.Measure.Lebesgue.VolumeOfBalls
 import CslibFrontier.Tactic.LinarithCast
 import Mathlib.Analysis.Matrix.Order
 import Mathlib.Tactic.Module
+import Mathlib.LinearAlgebra.Matrix.SchurComplement
 
 /-!
 # Ellipsoids and the central-cut update
@@ -179,13 +180,13 @@ theorem volume_ellipsoid {A : Matrix ι ι ℝ} (hA : A.PosDef) (c : ι → ℝ)
   have hST : Sᵀ = S := hSherm.isSymm.eq
   have hpre : ellipsoid A 0 = toLin' S⁻¹ ⁻¹' ellipsoid 1 0 := by
     ext x
-    simp only [mem_ellipsoid, Set.mem_preimage, sub_zero, inv_one, one_mulVec, toLin'_apply]
+    simp only [mem_ellipsoid, Set.mem_preimage, sub_zero, inv_one, one_mulVec, mulVecLin_apply]
     rw [dotProduct_mulVec (S⁻¹ *ᵥ x), ← mulVec_transpose, transpose_nonsing_inv, hST,
       mulVec_mulVec, ← Matrix.mul_inv_rev, hSS, dotProduct_comm]
   rw [hpre, Measure.addHaar_preimage_linearMap]
-  · rw [LinearMap.det_toLin', det_nonsing_inv, Ring.inverse_eq_inv', inv_inv, hSdet,
+  · rw [Matrix.det_mulVecLin, det_nonsing_inv, Ring.inverse_eq_inv', inv_inv, hSdet,
       abs_of_nonneg (Real.sqrt_nonneg _)]
-  · rw [LinearMap.det_toLin', det_nonsing_inv, Ring.inverse_eq_inv']
+  · rw [Matrix.det_mulVecLin, det_nonsing_inv, Ring.inverse_eq_inv']
     exact inv_ne_zero hSdet0
 
 theorem volume_ellipsoid_pos {A : Matrix ι ι ℝ} (hA : A.PosDef) (c : ι → ℝ) :
