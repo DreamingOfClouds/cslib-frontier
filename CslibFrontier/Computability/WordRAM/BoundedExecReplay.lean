@@ -15,6 +15,12 @@ public import CslibFrontier.Computability.WordRAM.BoundedExec
 A native fragment whose loads and stores stay below an address executes with the same result and
 exact instruction count when its caller supplies arbitrary memory above that address. This lets
 compiled procedures keep suspended frames above the memory their fragments access.
+
+## Main results
+
+* `ExecBoundedExact.replay` transfers a run to any memory that agrees below the bound. The
+  replay has the same address bound, instruction count, final registers and low memory. Its
+  high memory is preserved by `ExecBoundedExact.mem_eq_of_ge`.
 -/
 
 public section
@@ -61,22 +67,20 @@ bound. The resulting registers and low memory agree, and the supplied high memor
 theorem ExecBoundedExact.replay {c : Code B r} {x y u : Data r} {n : ℕ}
     (h : ExecBoundedExact w L c x y n) (hr : u.regs = x.regs)
     (hm : ∀ a < L, u.mem a = x.mem a) :
-    ∃ v, Exec w c u v n ∧ v.regs = y.regs ∧ (∀ a < L, v.mem a = y.mem a) ∧
-      ∀ a, L ≤ a → v.mem a = u.mem a := by
+    ∃ v, ExecBoundedExact w L c u v n ∧ v.regs = y.regs ∧ ∀ a < L, v.mem a = y.mem a := by
   have init : withSuffix L u.mem x = u := by
     refine Data.ext ?_ ?_
     · exact hr.symm
     funext a
     by_cases ha : a < L <;> simp [withSuffix, ha, hm]
-  refine ⟨withSuffix L u.mem y, ?_, rfl, fun a ha => ite_eq_left ha,
-    fun a ha => ite_eq_right (by lia)⟩
-  conv => enter [3]; rw [← init]
+  refine ⟨withSuffix L u.mem y, ?_, rfl, fun a ha => ite_eq_left ha⟩
+  conv => enter [4]; rw [← init]
   rw [← Program.Code.map_id c]
-  apply Program.Exec.map (I := boundedInstructionSet w L B r) (J := instructionSet w B r)
+  apply Program.Exec.map (I := boundedInstructionSet w L B r) (J := boundedInstructionSet w L B r)
     (state := withSuffix L u.mem) (op := id) (test := id) _ (fun t _ => by cases t <;> rfl) h
   rintro (o | draw) s t he
   · obtain ⟨hb, ho⟩ := boundedInstructionSet_eval_eq_some.mp he
-    exact eval_withSuffix hb ho _
+    exact boundedInstructionSet_eval_eq_some.mpr ⟨by cases o <;> exact hb, eval_withSuffix hb ho _⟩
   · cases he
 
 end Cslib.WordRAM

@@ -18,6 +18,17 @@ import CslibFrontier.Computability.WordRAM.SymbolicExec
 With inclusive endpoints in registers, the procedure swaps the endpoint words and tail-calls
 itself on the smaller interval. The result specifies every memory cell, including cells
 outside the interval. A tail call does not suspend a frame.
+
+## Main definitions
+
+* `RecursiveReverse.body` reverses an inclusive interval in place. `RecursiveReverse.program`
+  applies it to a length-prefixed array.
+
+## Main results
+
+* `RecursiveReverse.eval` specifies the final value at every address and proves frame depth zero.
+* `RecursiveReverse.executesList` returns the reversed list in at most
+  `104 * (xs.length / 2) + 42` native instructions when the array endpoint fits.
 -/
 
 public section
@@ -32,11 +43,13 @@ abbrev lo : Fin 5 := 0
 abbrev hi : Fin 5 := 1
 /-- Constant one. -/
 abbrev one : Fin 5 := 2
-private abbrev lval : Fin 5 := 3
-private abbrev rval : Fin 5 := 4
+/-- Scratch register for the word at the left endpoint. -/
+abbrev lval : Fin 5 := 3
+/-- Scratch register for the right endpoint word, initially holding the stack base. -/
+abbrev rval : Fin 5 := 4
 
 /-- Swap the endpoint words and move both endpoints towards the center. -/
-def swapEnds : Code .standard 5 := ram[
+@[expose] def swapEnds : Code .standard 5 := ram[
   lval ← *lo; rval ← *hi; *lo ← rval; *hi ← lval; lo ← lo + one; hi ← hi - one ]
 
 /-- Reverse the inclusive interval in place. If the endpoints cross, return immediately. -/

@@ -21,6 +21,18 @@ directly to the entry. The code and register count depend only on the source pro
 The proof of `Body.Eval.executes` follows the source evaluation, including both the child and the
 resumption of a non-tail call. Source fragments may read and write the heap below the runtime
 stack base. A fitting endpoint for the deepest live frame suffices for every push and pop.
+
+## Main definitions
+
+* `Body.compile` lowers a procedure to structured, recursion-free RAM code.
+* `Body.overhead` bounds the native instructions per unit of source work in terms of the number
+  of blocks and saved registers.
+
+## Main results
+
+* `Body.Eval.execWithin` runs the compiled code within its instruction budget and recovers the
+  source registers and heap below the stack base.
+* `Body.Eval.executes` gives the flat program's result and counts its final halt.
 -/
 
 public section
@@ -68,7 +80,8 @@ private theorem enterLoop {b : Block r} {i : ℕ} {s : List (Frame k)} {x u post
     change u.regs zeroReg < u.regs phaseReg
     rw [hu.zero_eq, hp]
     lia
-  have hd := execWithin_dispatch (saved := saved) hl hp hfit hc
+  have hi := (List.getElem?_eq_some_iff.mp hl).choose
+  have hd := execWithin_dispatch (saved := saved) hl hp (hfit.of_le hi) hc
   exact ⟨z, (ExecWithin.loop_iter hgo hd hloop).mono (by lia), hz⟩
 
 private theorem follow_eval {src : Body r} {x y : Data r} {work depth : ℕ}
@@ -89,55 +102,45 @@ private theorem follow_eval {src : Body r} {x y : Data r} {work depth : ℕ}
     simpa using done u hu
   | tail _ ih =>
     rintro _ ⟨⟩ s u post credit hu hcap done
-    have hstart := enterLoop hentry hlabels (hu.setPhase 1) (Data.set_regs_self ..)
+    obtain ⟨z, hz, hpost⟩ := enterLoop hentry hlabels (hu.setPhase 1) (Data.set_regs_self ..)
       (fun v hv => ih hroot hv hcap done)
-    obtain ⟨z, hz, hpost⟩ := hstart
     refine ⟨_, z, 1, _, ExecWithin.const h1, hz, hpost, ?_⟩
     simp only [Nat.mul_add, Nat.mul_one, Body.overhead]
     lia
   | @exec x y a next z t h code hc _ ih =>
-    intro block hl
-    cases hl
+    rintro _ ⟨⟩ s u post credit hu hcap done
     rename_i hb
-    intro s u post credit hu hcap done
     obtain ⟨v, hv, hr⟩ := hu.exec hc
     exact ((ih hb hr hcap done).prefix hv).mono (by
       rw [Nat.mul_add]
       have := Nat.le_mul_of_pos_left a hpos
       lia)
   | branch_pos hcond _ ih =>
-    intro block hl
-    cases hl
+    rintro _ ⟨⟩ s u post credit hu hcap done
     rename_i hy hn
-    intro s u post credit hu hcap done
     obtain ⟨m, z, a, b, run, rest, hz, ht⟩ := ih hy hu hcap done
     refine ⟨m, z, _, b, ExecWithin.branch_pos ((hu.holds_iff _).2 hcond) run, rest, hz, ?_⟩
     rw [Nat.mul_add, Nat.mul_one]
     lia
   | branch_neg hcond _ ih =>
-    intro block hl
-    cases hl
+    rintro _ ⟨⟩ s u post credit hu hcap done
     rename_i hy hn
-    intro s u post credit hu hcap done
     obtain ⟨m, z, a, b, run, rest, hz, ht⟩ := ih hn hu hcap done
     refine ⟨m, z, _, b, ExecWithin.branch_neg (fun h => hcond ((hu.holds_iff _).1 h)) run,
       rest, hz, ?_⟩
     simp only [Nat.mul_add, Nat.mul_one, Body.overhead] at *
     lia
   | @call prepare x a p b t₁ h₁ resume z t₂ h₂ prep _ _ child cont =>
-    intro block hl
-    cases hl
+    rintro _ ⟨⟩ s u post credit hu hcap done
     rename_i lookup lowered
-    intro s u post credit hu hcap done
-    have hidx := List.getElem?_eq_some_iff.mp lookup
-    obtain ⟨hil, -⟩ := hidx
+    obtain ⟨hil, -⟩ := List.getElem?_eq_some_iff.mp lookup
     have hslot : s.length + 1 ≤ cap := by lia
     have hfits := hroom.of_le (Nat.add_le_add_left (Nat.mul_le_mul_right (k + 1) hslot) base)
     obtain ⟨v, push, hv⟩ := hu.push saved _ (hlabels.of_le hil) hfits
     obtain ⟨v', args, hv'⟩ := hv.exec prep
     have hdesc : (s.length + 1) + h₁ ≤ cap := by lia
     have hresume : s.length + h₂ ≤ cap := by lia
-    have hchild := enterLoop hentry hlabels (hv'.setPhase 1) (Data.set_regs_self ..)
+    obtain ⟨out, rest, hout⟩ := enterLoop hentry hlabels (hv'.setPhase 1) (Data.set_regs_self ..)
       (post := post) (T := root.overhead k * t₁ + (root.overhead k * t₂ + credit)) (by
         intro start hs
         apply child hroot hs (by simpa using hdesc)
@@ -151,7 +154,6 @@ private theorem follow_eval {src : Body r} {x y : Data r} {work depth : ℕ}
           lia
         exact ⟨back, endState, _, _, ExecWithin.branch_neg hne pop, rest, hend, by
           simp only [Body.overhead]; lia⟩)
-    obtain ⟨out, rest, hout⟩ := hchild
     refine ⟨_, out, _, _, push.seq (args.seq (ExecWithin.const h1)), rest, hout, ?_⟩
     have hpay := Nat.le_mul_of_pos_left p hpos
     simp only [Nat.mul_add, Nat.mul_one, Body.overhead] at *

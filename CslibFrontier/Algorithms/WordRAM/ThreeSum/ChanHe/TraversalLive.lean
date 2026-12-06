@@ -15,7 +15,7 @@ public import CslibFrontier.Algorithms.WordRAM.ThreeSum.ChanHe.TraversalStep
 /-!
 # Complete live transitions of the native Chan–He worklist
 
-One transition executes the seven pops, both complete modulus searches, all three actual
+One transition executes the seven-word pop, both complete modulus searches, all three actual
 histogram/packing calls, output delivery and the three reversed child pushes. Its invariant
 preserves exact existing-node output, live arrays, the actual prime bitmap, and the space
 reservations paid for by the strictly decreasing work measure.

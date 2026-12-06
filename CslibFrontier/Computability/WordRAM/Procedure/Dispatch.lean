@@ -18,6 +18,15 @@ A tail call merely writes the entry label. A call writes a frame before argument
 and a nonroot return restores its saved label and selected registers. The dispatcher compares
 labels with a static chain of register tests. At most three instructions per table entry suffice
 to enter the selected block.
+
+## Main definitions
+
+* `Block.emit` translates one block. `dispatch` selects a block by its one-based phase.
+* `Body.loop` runs the dispatcher until a root return sets the phase to zero.
+
+## Main results
+
+* `execWithin_dispatch` extends an execution of the selected block to the whole dispatcher.
 -/
 
 public section
@@ -82,13 +91,12 @@ execution, paying at most three instructions per table entry. -/
 theorem execWithin_dispatch {saved : Fin k ↪ Fin r} {table : List (Block r)}
     {i : ℕ} {b : Block r} {u z : Data (r + 8)} {T : ℕ}
     (idx : table[i]? = some b) (phase : u.regs phaseReg = i + 1)
-    (fit : Fits w table.length)
+    (fit : Fits w (i + 1))
     (run : ExecWithin w (b.emit saved) (u.set testReg (i + 1)) z T) :
     ExecWithin w (dispatch saved table) u z (3 * table.length + T) := by
-  have hi : i < table.length := List.getElem?_eq_some_iff.mp idx |>.choose
   apply execWithin_dispatchFrom saved 1 idx
   · simpa [Nat.add_comm] using phase
-  · exact fit.of_le (by lia)
+  · simpa [Nat.add_comm] using fit
   · simpa [Nat.add_comm] using run
 
 end Cslib.WordRAM.Procedure

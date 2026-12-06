@@ -18,9 +18,15 @@ saved registers are captured before the argument code runs. Its continuation the
 locals, the child's returned registers and the child's memory effects. A tail call re-enters the
 current procedure using its current registers.
 
-`Body.blocks` lays out a finite table with the entry at label zero and a separate block for each
-return site. `Body.lowered_blocks` describes the whole correspondence recursively: in particular,
-looking up a call's return label finds the compilation of precisely its source continuation.
+## Main definitions
+
+* `Body` is the source syntax. `Block` replaces each call continuation with its table index.
+* `Body.blocks` builds the entry and return blocks. `Body.Lowered` relates them to source bodies.
+
+## Main results
+
+* `Body.lowered_blocks` relates the source body to block zero. At every call site its return
+  label identifies the block corresponding to the source continuation.
 -/
 
 public section

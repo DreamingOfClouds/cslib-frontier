@@ -18,6 +18,11 @@ body. A `call [ … ]; …` saves the selected registers, runs the bracketed arg
 enters the same procedure, and resumes at the following statement. `recur [ … ]` prepares
 arguments and transfers directly to entry. Omit the argument block when registers already hold
 the inputs. `return` ends the current call. Each branch ends in a return or tail call.
+
+## Main definitions
+
+* `proc[ … ]` constructs a `Procedure.Body` from ordinary RAM statements, branches, `call`,
+  `recur` and `return`.
 -/
 
 public section

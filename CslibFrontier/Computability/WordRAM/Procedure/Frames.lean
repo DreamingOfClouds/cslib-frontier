@@ -16,6 +16,16 @@ The client registers occupy the low bank. Eight more registers implement the dis
 a register-top stack. A frame consists of one return label followed by the selected live
 registers. Calls write into the first unused frame, so even the initial stack may contain
 arbitrary memory. Returns restore only the selected registers and pass results back in all others.
+
+## Main definitions
+
+* `Frame` holds a return label and saved registers. `StackRep` locates the active frames in RAM.
+* `pushFrame` and `popFrame` implement the two stack operations.
+
+## Main results
+
+* `pushFrame_exec` and `popFrame_exec` give the exact native costs and specify the registers
+  and memory after each operation.
 -/
 
 public section

@@ -15,6 +15,16 @@ public import CslibFrontier.Computability.WordRAM.Procedure.Compile
 Each source call site contributes one block. Argument and continuation code each occur once in
 the compiled controller, including when one call follows another in the same body. Its flat
 instruction count is linear in source size for a fixed number of saved registers.
+
+## Main definitions
+
+* `Body.size` counts source control nodes and assembled instructions in native fragments.
+
+## Main results
+
+* `Body.size_compile_le` bounds the compiled fragment by `(2k + 9)s + 12` instructions for
+  source size `s` and `k` saved registers.
+* `Body.length_program_le` includes the final halt, with any physical register as output.
 -/
 
 public section
@@ -105,25 +115,24 @@ private theorem size_dispatchFrom (saved : Fin k ↪ Fin r) (start : ℕ) (table
       (b.emit saved).size + 3 + tableSize saved bs
     rw [ih]; lia
 
-/-- The recursion-free controller occupies at most `(2k + 9)s + 6` flat instructions for a
-procedure of source size `s` saving `k` registers. -/
-private theorem Body.size_loop_le (saved : Fin k ↪ Fin r) (root : Body r) :
-    (root.loop saved).size ≤ (2 * k + 9) * root.size + 6 := by
+/-- Compiling a procedure of size `s` saving `k` registers costs at most `(2k + 9)s + 12`
+flat instructions, including initialization. -/
+theorem Body.size_compile_le (saved : Fin k ↪ Fin r) (stackBase : Fin r) (root : Body r) :
+    (root.compile saved stackBase).size ≤ (2 * k + 9) * root.size + 12 := by
   have h := size_layout saved root 1
-  change (dispatchFrom saved 1 root.blocks).size + 3 ≤ _
+  change 6 + ((dispatchFrom saved 1 root.blocks).size + 3) ≤ _
   rw [size_dispatchFrom]
-  change ((Body.layout 1 root).entry.emit saved).size + 3 +
-    tableSize saved (Body.layout 1 root).returns + 3 ≤ _
+  change 6 + (((Body.layout 1 root).entry.emit saved).size + 3 +
+    tableSize saved (Body.layout 1 root).returns + 3) ≤ _
   lia
 
 /-- The complete flat program includes six initialization instructions and the final halt.
 The bound depends only on source size and the number of saved registers. -/
-theorem Body.length_program_le (saved : Fin k ↪ Fin r) (stackBase out : Fin r) (root : Body r) :
-    ((root.compile saved stackBase).program (userReg out)).length ≤
+theorem Body.length_program_le (saved : Fin k ↪ Fin r) (stackBase : Fin r) (out : Fin (r + 8))
+    (root : Body r) :
+    ((root.compile saved stackBase).program out).length ≤
       (2 * k + 9) * root.size + 13 := by
   rw [Code.program, List.length_append, Code.length_assemble]
-  change 6 + (root.loop saved).size + 1 ≤ _
-  have := root.size_loop_le saved
-  lia
+  exact Nat.succ_le_succ (root.size_compile_le saved stackBase)
 
 end Cslib.WordRAM.Procedure

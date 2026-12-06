@@ -13,7 +13,7 @@ public import CslibFrontier.Algorithms.WordRAM.ThreeSum.ChanHe.TraversalStackFra
 /-!
 # Actual skipped transitions in the fused Chan–He visitor
 
-Zero-fuel and empty-column entries execute the original seven pops and actual branch paths.
+Zero-fuel and empty-column entries execute the seven-word pop and actual branch paths.
 They perform no solver call, leave the consumed prefix unchanged and preserve every live
 pending source, the bitmap and the original frontend prefix.
 

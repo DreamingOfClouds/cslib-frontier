@@ -17,6 +17,18 @@ import CslibFrontier.Computability.WordRAM.BoundedExecReplay
 The lower register bank and the heap below the stack base represent the source machine.
 Bounded native fragments, calls and returns preserve that representation, even when children
 write shared heap cells and the inactive part of the stack holds arbitrary words.
+
+## Main definitions
+
+* `Matches` identifies client-visible registers and memory in the physical state. `Ready`
+  additionally represents the current stack.
+* `setup` initializes the controller from the client register holding the stack base.
+
+## Main results
+
+* `initialize_exec` establishes an empty stack in six instructions.
+* `Ready.exec`, `Ready.push` and `Ready.pop` maintain the physical representation across a
+  client fragment, a call and a return, respectively.
 -/
 
 public section
@@ -65,18 +77,18 @@ theorem Ready.exec (h : Ready base s x u) {c : Code .standard r} {a : ℕ}
     (hc : ExecBounded w base c x y a) :
     ∃ v, ExecWithin w (c.rename userReg) u v a ∧ Ready base s y v := by
   obtain ⟨n, hn, he⟩ := hc
-  obtain ⟨v, hv, regs, mem, high⟩ := he.replay (u := u.comap userReg) (funext h.regs) h.mem
+  obtain ⟨v, hv, regs, mem⟩ := he.replay (u := u.comap userReg) (funext h.regs) h.mem
   have inj : Function.Injective (@userReg r) := Fin.castAdd_injective r 8
   let z := v.extend userReg u
   have keep (j : Fin 8) : z.regs (Fin.natAdd r j) = u.regs (Fin.natAdd r j) :=
     Function.extend_apply' _ _ _ (by
       rintro ⟨i, hi⟩
       exact userReg_ne_control i j hi)
-  refine ⟨z, ⟨n, hn, hv.rename inj⟩, ⟨fun i => ?_, mem⟩,
+  refine ⟨z, ⟨n, hn, hv.toExec.rename inj⟩, ⟨fun i => ?_, mem⟩,
     ⟨(keep 0).trans h.base_eq, (keep 1).trans h.top_eq, (keep 3).trans h.width_eq,
       (keep 4).trans h.one_eq, (keep 5).trans h.zero_eq, ?_⟩⟩
   · exact (inj.extend_apply _ _ i).trans (congrFun regs i)
-  · exact h.holds.frame fun a ha _ => high a ha
+  · exact h.holds.frame fun a ha _ => hv.mem_eq_of_ge ha
 
 /-- Save the source locals and continuation above the current stack. -/
 theorem Ready.push (h : Ready base s x u) (saved : Fin k ↪ Fin r) (label : ℕ)

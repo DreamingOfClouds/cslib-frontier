@@ -18,6 +18,17 @@ import CslibFrontier.Computability.WordRAM.SymbolicExec
 The first child computes `fib (n - 1)`. After it returns, the procedure saves that answer
 across a second call for `fib (n - 2)` and adds the two results. The closed cost counts the
 actual exponential recursion tree. Its greatest number of saved frames is only `n - 1`.
+
+## Main definitions
+
+* `RecursiveFibonacci.body` computes both children of each non-base case.
+  `RecursiveFibonacci.program` compiles it for a singleton input.
+
+## Main results
+
+* `RecursiveFibonacci.eval` gives the Fibonacci value, source work and maximum frame depth.
+* `RecursiveFibonacci.executes` computes `Nat.fib n` within `253 * Nat.fib (n + 1)` native
+  instructions when the result and the required stack addresses fit.
 -/
 
 public section
@@ -38,7 +49,7 @@ abbrev one : Fin 5 := 3
 abbrev two : Fin 5 := 4
 
 /-- The input and the first child's value survive the second child. -/
-def saved : Fin 2 ↪ Fin 5 := Fin.castAddEmb 3
+abbrev saved : Fin 2 ↪ Fin 5 := Fin.castAddEmb 3
 
 /-- Recursive Fibonacci on register `arg`. Registers 3 and 4 hold one and two. -/
 @[expose] def body : Body 5 := proc[

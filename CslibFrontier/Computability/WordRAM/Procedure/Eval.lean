@@ -17,6 +17,17 @@ A procedure chooses the registers saved across its calls. The callee receives th
 registers and the current heap. Its caller resumes with the saved registers restored and the
 callee's heap. Client loads and stores use addresses below the stack base. The two indices on
 an evaluation bound source work and count the greatest number of simultaneously saved frames.
+
+## Main definitions
+
+* `restore` takes the selected registers from the caller and all other registers and memory
+  from the callee.
+* `Body.Eval` gives the source execution rules, indexed by a work budget and maximum depth.
+
+## Main results
+
+* `restore_saved`, `restore_other` and `restore_mem` give the register and memory values
+  available to a continuation.
 -/
 
 public section
