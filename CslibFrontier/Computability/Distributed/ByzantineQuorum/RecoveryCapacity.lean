@@ -9,7 +9,8 @@ module
 
 public import CslibFrontier.Foundations.Combinatorics.UniformCapacity
 public import Mathlib.Data.Finset.Union
-import Mathlib.Data.Finset.Image
+import Mathlib.Algebra.BigOperators.Group.Finset.Piecewise
+import Mathlib.Algebra.Order.BigOperators.Group.Finset
 
 /-!
 # Conflicting certificate capacity under state-erasing recovery
@@ -149,7 +150,7 @@ theorem exists_certified_histories_iff (B : Finset P) (r : P → ℕ) (k q : ℕ
   let cap : P → ℕ := fun p => if p ∈ B then k else r p + 1
   have hsum : (∑ p, min k (cap p)) =
       k * B.card + ∑ p ∈ univ \ B, min k (r p + 1) := by
-    simp [cap, sum_ite, filter_mem_eq_inter, filter_notMem_eq_sdiff, Nat.mul_comm]
+    simp [cap, apply_ite, sum_ite, filter_mem_eq_inter, filter_notMem_eq_sdiff, Nat.mul_comm]
   rw [← hsum, ← exists_card_eq_load_le_iff cap k q]
   constructor
   · rintro ⟨h, hclean, hcert⟩

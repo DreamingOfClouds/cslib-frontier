@@ -67,7 +67,7 @@ private theorem exists_card_eq_load_le_of_mul_le_sum_min (cap : α → ℕ) (k q
               intro p _ hp
               have hzero : cap p = 0 := by simpa [positive] using hp
               simp [hzero]
-            _ ≤ ∑ _p ∈ positive, k + 1 := sum_le_sum fun _ _ => min_le_left _ _
+            _ ≤ ∑ _p ∈ positive, (k + 1) := sum_le_sum fun _ _ => min_le_left _ _
             _ = positive.card * (k + 1) := by simp
         apply Nat.le_of_mul_le_mul_left (c := k + 1)
         · simpa only [Nat.mul_comm] using h.trans hbound
@@ -108,6 +108,8 @@ private theorem exists_card_eq_load_le_of_mul_le_sum_min (cap : α → ℕ) (k q
       · intro p
         rw [Fin.sum_univ_succ]
         simp only [Fin.cases_zero, Fin.cases_succ]
+        change (if p ∈ Q then 1 else 0) +
+          (∑ j : Fin k, if p ∈ previous j then 1 else 0) ≤ cap p
         have hprevious := hload p
         dsimp only [nextCap] at hprevious
         by_cases hp : p ∈ Q
