@@ -24,10 +24,9 @@ Strict-`module` client checks (ordinary `import`, zero `import all`, zero `nativ
   Markov bridge) positive and negative witnesses on `BitString 2`;
 * Concrete bit-by-bit `ReadOnceProgram` stream encoding (`encodeSample`, `encodeSampleStream`)
   witness for `n = 1`, `m = 1`;
-* Concrete non-vacuous `n = 100` regime witness directly instantiating
-  `learningSuccProb_le_of_isSecondMomentExtractor` with `isSecondMomentExtractor_dotProduct 100
-  (3 / 5)`, `S = Unit`, `m = 1`;
-* Concrete `n = 20` and `n = 100` witnesses directly exercising
+* Concrete non-vacuous `n = 100` regime witness and `Empty` boundary witnesses directly
+  instantiating `learningSuccProb_le_of_isSecondMomentExtractor`;
+* Concrete `n = 0`, `n = 1`, `n = 20`, and `n = 100` witnesses directly exercising
   `parityLearning_memory_sample_lower_bound` and `readOnceProgram_parityLearning_lower_bound`.
 -/
 
@@ -209,25 +208,96 @@ theorem witness_secondMoment_regime_n100 :
   rw [hmin] at hbd
   simpa only [show (3 / 5 : ℝ) * (100 : ℕ) / 12 = 5 by norm_num] using hbd
 
-/-- Concrete `n = 20`, `m = 1`, `S = Unit` instance exercising
-`parityLearning_memory_sample_lower_bound` (both disjuncts fail, yielding
-`learningSuccProb ≤ 2 ^ (-20 / 40)`). -/
-theorem witness_parityLearning_n20 :
-    let P : ReadOnceProgram 1 Unit (BitString 20 × Bool) :=
+/-- Boundary witnesses for `learningSuccProb_le_of_isSecondMomentExtractor` without `Nonempty`:
+empty secret space (`X = Empty`) and empty sample space (`A = Empty`, `m = 0` and `m = 1`). -/
+theorem witness_secondMoment_empty_boundaries :
+    (∀ (P : ReadOnceProgram 1 Unit (Unit × Bool)) (g : Unit → Empty) (M : Unit → Empty → Bool),
+      learningSuccProb P g M ≤
+        (3 / 4 : ℝ) * (2 : ℝ) ^ (-(min ((36 : ℝ) / 4) ((16 : ℝ) / 2) / 3)) +
+          (2 : ℝ) ^ ((36 : ℝ) / 12) / Real.sqrt (Fintype.card Empty)) ∧
+    (∀ (P : ReadOnceProgram 0 Unit (Empty × Bool)) (g : Unit → Bool) (M : Empty → Bool → Bool),
+      learningSuccProb P g M ≤
+        (3 / 4 : ℝ) * (2 : ℝ) ^ (-(min ((36 : ℝ) / 4) ((16 : ℝ) / 2) / 3)) +
+          (2 : ℝ) ^ ((36 : ℝ) / 12) / Real.sqrt (Fintype.card Bool)) ∧
+    (∀ (P : ReadOnceProgram 1 Unit (Empty × Bool)) (g : Unit → Bool) (M : Empty → Bool → Bool),
+      learningSuccProb P g M ≤
+        (3 / 4 : ℝ) * (2 : ℝ) ^ (-(min ((36 : ℝ) / 4) ((16 : ℝ) / 2) / 3)) +
+          (2 : ℝ) ^ ((36 : ℝ) / 12) / Real.sqrt (Fintype.card Bool)) := by
+  have hmin : min ((36 : ℝ) / 4) ((16 : ℝ) / 2) = 8 := by norm_num
+  have hS : (Fintype.card Unit : ℝ) ≤
+      (2 : ℝ) ^ (min ((36 : ℝ) / 4) ((16 : ℝ) / 2) * (36 : ℝ) / 12) := by
+    rw [hmin, Fintype.card_unit]
+    simpa only [Nat.cast_one] using Real.one_le_rpow (by norm_num : (1 : ℝ) ≤ 2) (by norm_num)
+  have hm1 : ((1 : ℕ) : ℝ) ≤ (2 : ℝ) ^ (min ((36 : ℝ) / 4) ((16 : ℝ) / 2) / 3) := by
+    rw [hmin]
+    simpa only [Nat.cast_one] using Real.one_le_rpow (by norm_num : (1 : ℝ) ≤ 2) (by norm_num)
+  have hExtA : ∀ (M : Empty → Bool → Bool), IsSecondMomentExtractor M 36 16 := fun _ _ _ _ _ => by
+    simp only [Fintype.card_empty, Nat.cast_zero, div_zero]
+    positivity
+  refine ⟨?_, ?_, ?_⟩
+  · intro P g M
+    have hExt : IsSecondMomentExtractor M 36 16 := fun q _ hq1 _ => by
+      simp only [Finset.univ_eq_empty, Finset.sum_empty] at hq1
+      norm_num at hq1
+    exact learningSuccProb_le_of_isSecondMomentExtractor hExt le_rfl le_rfl P g hm1 hS
+  · intro P g M
+    have hm0 : ((0 : ℕ) : ℝ) ≤ (2 : ℝ) ^ (min ((36 : ℝ) / 4) ((16 : ℝ) / 2) / 3) := by
+      rw [Nat.cast_zero]
+      positivity
+    exact learningSuccProb_le_of_isSecondMomentExtractor (hExtA M) le_rfl le_rfl P g hm0 hS
+  · intro P g M
+    exact learningSuccProb_le_of_isSecondMomentExtractor (hExtA M) le_rfl le_rfl P g hm1 hS
+
+/-- Concrete `n = 0`, `n = 1`, and `n = 20` (`m = 1`, `S = Unit`) instances exercising
+`parityLearning_memory_sample_lower_bound` with no `20 ≤ n` guard. -/
+theorem witness_parityLearning_small_n :
+    let P0 : ReadOnceProgram 1 Unit (BitString 0 × Bool) :=
       { start := ()
         step := fun _ _ _ => ()
         accept := fun _ => false }
-    let guess : Unit → BitString 20 := fun _ _ => false
-    learningSuccProb P guess (fun a x => a ⬝ᵥ x) ≤ (2 : ℝ) ^ (-((20 : ℕ) : ℝ) / 40) := by
-  intro P guess
-  by_contra hlt
-  push Not at hlt
-  exact not_unit_memory_or_one_sample (by norm_num : 1 ≤ 20)
-    (parityLearning_memory_sample_lower_bound (by norm_num : 20 ≤ 20) P guess hlt)
+    let g0 : Unit → BitString 0 := fun _ i => Fin.elim0 i
+    let P1 : ReadOnceProgram 1 Unit (BitString 1 × Bool) :=
+      { start := ()
+        step := fun _ _ _ => ()
+        accept := fun _ => false }
+    let g1 : Unit → BitString 1 := fun _ _ => false
+    let P20 : ReadOnceProgram 1 Unit (BitString 20 × Bool) :=
+      { start := ()
+        step := fun _ _ _ => ()
+        accept := fun _ => false }
+    let g20 : Unit → BitString 20 := fun _ _ => false
+    learningSuccProb P0 g0 (fun a x => a ⬝ᵥ x) = 1 ∧
+    ((2 : ℝ) ^ (-((0 : ℕ) : ℝ) / 40) < learningSuccProb P0 g0 (fun a x => a ⬝ᵥ x) →
+      (2 : ℝ) ^ (((0 : ℕ) : ℝ) ^ 2 / 400) ≤ Fintype.card Unit ∨
+        (2 : ℝ) ^ (((0 : ℕ) : ℝ) / 40) ≤ (1 : ℕ)) ∧
+    learningSuccProb P1 g1 (fun a x => a ⬝ᵥ x) ≤ (2 : ℝ) ^ (-((1 : ℕ) : ℝ) / 40) ∧
+    learningSuccProb P20 g20 (fun a x => a ⬝ᵥ x) ≤ (2 : ℝ) ^ (-((20 : ℕ) : ℝ) / 40) := by
+  intro P0 g0 P1 g1 P20 g20
+  refine ⟨?_, parityLearning_memory_sample_lower_bound P0 g0, ?_, ?_⟩
+  · have hnum : #{p : BitString 0 × (Fin 1 → BitString 0) |
+        g0 (P0.finalState fun i => (p.2 i, (p.2 i) ⬝ᵥ p.1)) = p.1} = 1 := by decide
+    have hden : Fintype.card (BitString 0 × (Fin 1 → BitString 0)) = 1 := by decide
+    unfold learningSuccProb
+    rw [hnum, hden]
+    norm_num
+  · by_contra hlt
+    push Not at hlt
+    exact not_unit_memory_or_one_sample le_rfl
+      (parityLearning_memory_sample_lower_bound P1 g1 hlt)
+  · by_contra hlt
+    push Not at hlt
+    exact not_unit_memory_or_one_sample (by norm_num : 1 ≤ 20)
+      (parityLearning_memory_sample_lower_bound P20 g20 hlt)
 
-/-- Concrete `n = 20` and `n = 100` (`m = 1`, `S = Unit`) bit-by-bit instances exercising
-`readOnceProgram_parityLearning_lower_bound` across both branches of its proof. -/
-theorem witness_readOnceProgram_parityLearning_n20_n100 :
+/-- Concrete `n = 1`, `n = 20`, and `n = 100` (`m = 1`, `S = Unit`) bit-by-bit instances exercising
+`readOnceProgram_parityLearning_lower_bound` across all three regimes (`n < 20`, `20 ≤ n < 100`,
+and `100 ≤ n`). -/
+theorem witness_readOnceProgram_parityLearning_all_regimes :
+    let P1 : ReadOnceProgram (1 * (1 + 1)) Unit Bool :=
+      { start := ()
+        step := fun _ _ _ => ()
+        accept := fun _ => false }
+    let g1 : Unit → BitString 1 := fun _ _ => false
     let P20 : ReadOnceProgram (1 * (20 + 1)) Unit Bool :=
       { start := ()
         step := fun _ _ _ => ()
@@ -238,6 +308,10 @@ theorem witness_readOnceProgram_parityLearning_n20_n100 :
         step := fun _ _ _ => ()
         accept := fun _ => false }
     let g100 : Unit → BitString 100 := fun _ _ => false
+    ((#{p : BitString 1 × (Fin 1 → BitString 1) |
+        g1 (P1.finalState (encodeSampleStream (fun a x => a ⬝ᵥ x) p.1 p.2)) = p.1} : ℝ) /
+      (Fintype.card (BitString 1 × (Fin 1 → BitString 1)) : ℝ) ≤
+        (2 : ℝ) ^ (-((1 : ℕ) : ℝ) / 40)) ∧
     ((#{p : BitString 20 × (Fin 1 → BitString 20) |
         g20 (P20.finalState (encodeSampleStream (fun a x => a ⬝ᵥ x) p.1 p.2)) = p.1} : ℝ) /
       (Fintype.card (BitString 20 × (Fin 1 → BitString 20)) : ℝ) ≤
@@ -246,15 +320,19 @@ theorem witness_readOnceProgram_parityLearning_n20_n100 :
         g100 (P100.finalState (encodeSampleStream (fun a x => a ⬝ᵥ x) p.1 p.2)) = p.1} : ℝ) /
       (Fintype.card (BitString 100 × (Fin 1 → BitString 100)) : ℝ) ≤
         (2 : ℝ) ^ (-((100 : ℕ) : ℝ) / 40)) := by
-  intro P20 g20 P100 g100
-  constructor
+  intro P1 g1 P20 g20 P100 g100
+  refine ⟨?_, ?_, ?_⟩
+  · by_contra hlt
+    push Not at hlt
+    exact not_unit_memory_or_one_sample le_rfl
+      (readOnceProgram_parityLearning_lower_bound P1 g1 hlt)
   · by_contra hlt
     push Not at hlt
     exact not_unit_memory_or_one_sample (by norm_num : 1 ≤ 20)
-      (readOnceProgram_parityLearning_lower_bound (by norm_num : 20 ≤ 20) P20 g20 hlt)
+      (readOnceProgram_parityLearning_lower_bound P20 g20 hlt)
   · by_contra hlt
     push Not at hlt
     exact not_unit_memory_or_one_sample (by norm_num : 1 ≤ 100)
-      (readOnceProgram_parityLearning_lower_bound (by norm_num : 20 ≤ 100) P100 g100 hlt)
+      (readOnceProgram_parityLearning_lower_bound P100 g100 hlt)
 
 end CslibFrontierTests.Computability.BranchingProgram.ExtractorLearningLowerBound
