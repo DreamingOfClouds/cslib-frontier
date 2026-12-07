@@ -1,0 +1,255 @@
+"""Offline tests for scripts/queue_freeze.py and its hook in scripts/queue_pr.py."""
+
+from __future__ import annotations
+
+import contextlib
+import datetime
+import io
+import json
+import pathlib
+import subprocess
+import sys
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import queue_freeze  # noqa: E402
+import queue_pr  # noqa: E402
+from test_queue_pr import SHA, check_run, pr  # noqa: E402
+
+NOW = datetime.datetime(2026, 12, 7, 12, 0, tzinfo=datetime.timezone.utc)
+FREEZE = "FREEZE owner=bump-1 until=2026-12-07T18:00Z reason=pin bump #7"
+
+
+def post(body: str, posted: str = "2026-12-07T11:00:00Z", author: str = "alice",
+         writer: bool = True) -> queue_pr.ReviewPost:
+    return queue_pr.ReviewPost(f"https://example.test/{posted}", posted, body, author, writer)
+
+
+class FreezeInForceTests(unittest.TestCase):
+    def state(self, *posts: queue_pr.ReviewPost):
+        return queue_freeze.freeze_in_force(list(posts), NOW)
+
+    def test_a_line_from_a_writer_is_in_force_until_its_time(self) -> None:
+        owner, expires, reason, _, admitted = self.state(post(f"Window.\n\n**{FREEZE}"))
+        self.assertEqual((owner, reason, admitted), ("bump-1", "pin bump #7", frozenset()))
+        self.assertEqual(expires, NOW.replace(hour=18))
+        self.assertIsNone(queue_freeze.freeze_in_force([post(FREEZE)], NOW.replace(hour=18)))
+
+    def test_lines_that_do_not_count(self) -> None:
+        for name, body, writer in (("no write access", FREEZE, False),
+                                   ("fenced", f"```\n{FREEZE}\n```", True),
+                                   ("not a whole line", f"see {FREEZE}", True),
+                                   ("no time", "FREEZE owner=a until=later reason=x", True)):
+            with self.subTest(name):
+                self.assertIsNone(self.state(post(body, writer=writer)))
+
+    def test_a_line_binds_for_at_most_the_lease(self) -> None:
+        long = "FREEZE owner=a until=2026-12-30T00:00Z reason=x"
+        _, expires, *_ = self.state(post(long, "2026-12-07T01:00:00Z"))
+        self.assertEqual(expires, NOW.replace(hour=13))
+        self.assertIsNone(self.state(post(long, "2026-12-06T23:00:00Z")))
+        renewed = self.state(post(long, "2026-12-06T23:00:00Z"), post(FREEZE))
+        self.assertEqual(renewed[1], NOW.replace(hour=18))
+
+    def test_release_by_the_owner_or_from_the_maintainer_account(self) -> None:
+        later = "2026-12-07T11:30:00Z"
+        for name, body, author, writer, released in (
+                ("owner", "FREEZE-RELEASED by=bump-1 reason=landed", "bob", True, True),
+                ("another id", "FREEZE-RELEASED by=other reason=x", "bob", True, False),
+                ("no write access", "FREEZE-RELEASED by=bump-1 reason=x", "eve", False, False),
+                ("maintainer's account", "FREEZE-RELEASED by=maintainer reason=x",
+                 queue_pr.MAINTAINER_LOGIN, True, True),
+                ("the word from another account", "FREEZE-RELEASED by=maintainer reason=x",
+                 "bob", True, False)):
+            with self.subTest(name):
+                state = self.state(post(FREEZE), post(body, later, author, writer))
+                self.assertEqual(state is None, released)
+        earlier = post("FREEZE-RELEASED by=bump-1 reason=old", "2026-12-07T10:00:00Z")
+        self.assertIsNotNone(self.state(earlier, post(FREEZE)))
+
+    def test_admissions_count_from_writers_until_a_release(self) -> None:
+        admit = post("FREEZE-ADMIT #9 by=bump-1 reason=fix needed first", "2026-12-07T11:10:00Z")
+        ignored = post("FREEZE-ADMIT #8 by=bump-1 reason=x", "2026-12-07T11:11:00Z", writer=False)
+        self.assertEqual(self.state(post(FREEZE), admit, ignored)[4], frozenset({9}))
+        again = (post(FREEZE, "2026-12-07T09:00:00Z"),
+                 post("FREEZE-ADMIT #9 by=bump-1 reason=x", "2026-12-07T09:10:00Z"),
+                 post("FREEZE-RELEASED by=bump-1 reason=paused", "2026-12-07T09:20:00Z"),
+                 post(FREEZE))
+        self.assertEqual(self.state(*again)[4], frozenset())
+
+
+class RefusalTests(unittest.TestCase):
+    def freeze(self, is_pr: bool = True, admitted=frozenset()) -> queue_freeze.Freeze:
+        return queue_freeze.Freeze(7, is_pr, "bump-1", NOW.replace(hour=18), "pin bump",
+                                   "https://example.test/c", admitted)
+
+    def test_other_pull_requests_are_refused(self) -> None:
+        message = queue_freeze.refusal([self.freeze()], 12)
+        for part in ("frozen by #7 until 2026-12-07T18:00Z", "owner=bump-1", "pin bump",
+                     "FREEZE-ADMIT #12"):
+            self.assertIn(part, message)
+        self.assertIsNone(queue_freeze.refusal([], 12))
+
+    def test_the_holder_and_admitted_pull_requests_pass(self) -> None:
+        self.assertIsNone(queue_freeze.refusal([self.freeze()], 7))
+        self.assertIsNone(queue_freeze.refusal([self.freeze(admitted=frozenset({12}))], 12))
+        self.assertTrue(queue_freeze.holds([self.freeze()], 7))
+        self.assertFalse(queue_freeze.holds([self.freeze()], 12))
+
+    def test_an_issue_holder_is_not_a_pull_request_with_that_number(self) -> None:
+        self.assertFalse(queue_freeze.holds([self.freeze(is_pr=False)], 7))
+        self.assertIsNone(queue_freeze.refusal([self.freeze(is_pr=False, admitted={7})], 7))
+
+    def test_a_second_freeze_still_refuses_what_the_first_admits(self) -> None:
+        other = self.freeze()._replace(holder=8)
+        self.assertIn("#8", queue_freeze.refusal([self.freeze(admitted={12}), other], 12))
+
+
+class GitHubTests(unittest.TestCase):
+    def test_holders_and_comments_are_read_with_permissions(self) -> None:
+        items = [{"number": 9}, {"number": 7, "pull_request": {}}]
+        comments = [{"html_url": "u", "created_at": "2026-12-07T11:00:00Z", "body": FREEZE,
+                     "user": {"login": "alice"}},
+                    {"html_url": "v", "created_at": "2026-12-07T11:05:00Z", "body": FREEZE,
+                     "user": {"login": "eve"}}]
+        with patch.object(queue_pr, "gh_rest_items", side_effect=[items, comments]) as rest, \
+             patch.object(queue_pr, "has_write_access", side_effect=lambda *a: a[2] == "alice"):
+            self.assertEqual(queue_freeze.fetch_holders("o", "r"), [(7, True), (9, False)])
+            posts = queue_freeze.fetch_comments("o", "r", 7)
+        self.assertIn("labels=queue-freeze&state=open", rest.call_args_list[0].args[0])
+        self.assertEqual([(p.author, p.writer) for p in posts], [("alice", True), ("eve", False)])
+
+    def test_active_freezes_skips_a_stale_label(self) -> None:
+        with patch.object(queue_freeze, "fetch_holders", return_value=[(7, True), (9, False)]), \
+             patch.object(queue_freeze, "fetch_comments",
+                          side_effect=[[post(FREEZE)], [post("no record")]]):
+            freezes = queue_freeze.active_freezes("o", "r", NOW)
+        self.assertEqual([(f.holder, f.owner) for f in freezes], [(7, "bump-1")])
+
+    def test_nothing_labelled_costs_one_request(self) -> None:
+        with patch.object(queue_pr, "gh_rest_items", return_value=[]) as rest:
+            self.assertEqual(queue_freeze.active_freezes("o", "r", NOW), [])
+        self.assertEqual(rest.call_count, 1)
+
+
+class CommandTests(unittest.TestCase):
+    def run_main(self, *argv: str, results=None) -> tuple[int, str, list[list[str]]]:
+        calls: list[list[str]] = []
+
+        def run(command, **_):
+            calls.append(command)
+            return (results or {}).get(len(calls), subprocess.CompletedProcess(command, 0, "{}", ""))
+
+        out = io.StringIO()
+        with patch.object(queue_freeze.subprocess, "run", side_effect=run), \
+             patch.object(queue_pr, "utc_now", return_value=NOW), \
+             contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            code = queue_freeze.main(list(argv))
+        return code, out.getvalue(), calls
+
+    def test_start_labels_and_posts_the_line(self) -> None:
+        exists = subprocess.CompletedProcess([], 1, json.dumps(
+            {"errors": [{"code": "already_exists"}]}), "gh: Validation Failed (HTTP 422)")
+        code, out, calls = self.run_main(
+            "start", "7", "--owner", "bump-1", "--until", "2026-12-07T18:00Z",
+            "--reason", "pin bump #7", results={1: exists})
+        self.assertEqual(code, 0, out)
+        self.assertIn(f"Posted on #7: {FREEZE}", out)
+        self.assertIn("repos/cslib-community/cslib-frontier/issues/7/labels", calls[1])
+        self.assertTrue(calls[2][-1].startswith(f"body={FREEZE}\n"))
+        posted = post(calls[2][-1].removeprefix("body="))
+        self.assertEqual(queue_freeze.freeze_in_force([posted], NOW)[0], "bump-1")
+
+    def test_start_refuses_a_time_beyond_the_lease_or_in_the_past(self) -> None:
+        for until in ("2026-12-08T00:01Z", "2026-12-07T12:00Z"):
+            code, out, calls = self.run_main("start", "7", "--owner", "a", "--until", until,
+                                             "--reason", "x")
+            self.assertEqual((code, calls), (2, []), out)
+
+    def test_admit_and_release(self) -> None:
+        code, out, calls = self.run_main("admit", "7", "12", "--by", "bump-1", "--reason", "fix")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(calls[0][-1], "body=FREEZE-ADMIT #12 by=bump-1 reason=fix")
+        code, out, calls = self.run_main("release", "7", "--by", "bump-1", "--reason", "landed")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(calls[0][-1], "body=FREEZE-RELEASED by=bump-1 reason=landed")
+        self.assertEqual(calls[1][3:5], ["DELETE", "repos/cslib-community/cslib-frontier/issues/7/"
+                                                   "labels/queue-freeze"])
+
+    def test_status_reports_freezes_and_stale_labels(self) -> None:
+        for comments, code, text in (([post(FREEZE)], 1, "Frozen by #7 until 2026-12-07T18:00Z"),
+                                     ([], 0, "stale label")):
+            out = io.StringIO()
+            with patch.object(queue_freeze, "fetch_holders", return_value=[(7, True)]), \
+                 patch.object(queue_freeze, "fetch_comments", return_value=comments), \
+                 patch.object(queue_pr, "utc_now", return_value=NOW), \
+                 contextlib.redirect_stdout(out):
+                self.assertEqual(queue_freeze.main(["status"]), code)
+            self.assertIn(text, out.getvalue())
+
+    def test_arguments_are_validated(self) -> None:
+        for argv in (["start", "7", "--owner", "a b", "--until", "2026-12-07T18:00Z",
+                      "--reason", "x"],
+                     ["start", "7", "--owner", "a", "--until", "tomorrow", "--reason", "x"],
+                     ["release", "7", "--by", "a", "--reason", "two\nlines"]):
+            with self.subTest(argv), contextlib.redirect_stderr(io.StringIO()), \
+                 self.assertRaises(SystemExit):
+                queue_freeze.main(argv)
+
+
+class QueueHookTests(unittest.TestCase):
+    """`queue_pr.main` asks `freeze_check` just before enqueueing."""
+
+    def run_main(self, *argv: str, check, entry=None):
+        out = io.StringIO()
+        with patch.object(queue_pr, "fetch_pr",
+                          return_value=pr(check_run(), mergeQueueEntry=entry)), \
+             patch.object(queue_pr, "check_queue_prefix", return_value=None), \
+             patch.object(queue_pr, "fetch_review_posts", return_value=[]), \
+             patch.object(queue_pr, "changes_library", return_value=False), \
+             patch.object(queue_pr, "freeze_check", return_value=check), \
+             patch.object(queue_pr, "gh_graphql", return_value={
+                 "enqueuePullRequest": {"mergeQueueEntry": {"position": 1}}}) as graphql, \
+             contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            code = queue_pr.main(["12", SHA, *argv])
+        return code, out.getvalue(), graphql
+
+    def test_a_freeze_refuses_the_enqueue(self) -> None:
+        code, out, graphql = self.run_main(check=("the merge queue is frozen by #7", False))
+        self.assertEqual(code, 1)
+        self.assertIn("#12 not queued: the merge queue is frozen by #7", out)
+        graphql.assert_not_called()
+
+    def test_jump_is_only_for_the_holder(self) -> None:
+        code, out, graphql = self.run_main("--jump", check=(None, False))
+        self.assertEqual(code, 1)
+        self.assertIn("`--jump` is only for the pull request that holds a queue freeze", out)
+        graphql.assert_not_called()
+        code, out, graphql = self.run_main("--jump", check=(None, True))
+        self.assertEqual(code, 0, out)
+        self.assertIn("jump: true", graphql.call_args.args[0])
+
+    def test_without_jump_the_mutation_is_unchanged(self) -> None:
+        code, _, graphql = self.run_main(check=(None, True))
+        self.assertEqual(code, 0)
+        self.assertNotIn("jump", graphql.call_args.args[0])
+
+    def test_jump_does_not_move_a_queued_entry(self) -> None:
+        code, out, _ = self.run_main("--jump", check=(None, True),
+                                     entry={"position": 3, "state": "QUEUED"})
+        self.assertEqual(code, 0)
+        self.assertIn("--jump does not move an entry that is already queued", out)
+
+    def test_freeze_check_reads_the_freezes(self) -> None:
+        freeze = queue_freeze.Freeze(7, True, "bump-1", NOW.replace(hour=18), "pin bump", "u",
+                                     frozenset())
+        with patch.object(queue_freeze, "active_freezes", return_value=[freeze]):
+            refusal, holds = queue_pr.freeze_check("o", "r", 12, NOW)
+            self.assertIn("frozen by #7", refusal)
+            self.assertFalse(holds)
+            self.assertEqual(queue_pr.freeze_check("o", "r", 7, NOW), (None, True))
+
+
+if __name__ == "__main__":
+    unittest.main()

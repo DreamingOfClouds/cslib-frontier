@@ -33,7 +33,9 @@ def setUpModule() -> None:
     # `main` reads review records over REST on every run; tests that do not exercise them see a
     # PR without any, and never reach the network. ReviewRecordTests patch their own.
     # Likewise for the changed files, which `main` reads once review records are required.
-    for target, value in (("fetch_review_posts", []), ("changes_library", False)):
+    # Nor do they see a queue freeze, which `main` reads from labelled issues.
+    for target, value in (("fetch_review_posts", []), ("changes_library", False),
+                          ("freeze_check", (None, False))):
         patcher = patch.object(queue_pr, target, return_value=value)
         patcher.start()
         unittest.addModuleCleanup(patcher.stop)
