@@ -31,6 +31,9 @@ therefore are not a timing-leakage observer.
 
 * `read64_write64`: storing and reloading the eight little-endian bytes recovers the word.
 * `write64_frame`: all other bytes are preserved.
+* `memoryStep_of_registerStep`: register-slice execution lifts with unchanged bytes.
+* `memoryStep_memory`: a successful store changes exactly its reported eight bytes;
+  other successful instructions preserve memory.
 
 ## References
 

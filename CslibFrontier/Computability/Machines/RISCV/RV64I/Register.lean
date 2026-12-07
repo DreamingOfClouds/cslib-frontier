@@ -35,7 +35,7 @@ An architectural step carries no claim about clock cycles or physical latency.
 The field encodings and register expressions follow the pinned Sail RISC-V source
 [SailRISCV2026]. At revision `06ee55efcf91e21cd74b0ee48f22d85bb35f037b`,
 `model/extensions/I/base_insts.sail` lines 143–168 give ADDI; lines 225–252 give the
-register-register instructions; lines 71–83 give JAL, lines 100–129 give conditional
+register-register instructions; lines 70–81 give JAL, lines 101–128 give conditional
 branches, and lines 89–94 give JALR's fields. `jalr_seq.sail` lines 11–27
 read the old source, clear target bit zero, and write the link only after a successful jump.
 `base_insts.sail` lines 49–67 impose four-byte alignment when compressed instructions are
