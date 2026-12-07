@@ -290,7 +290,7 @@ example (ops : List PUnit) (hv : unitSpec.ValidHistory PUnit.unit ops) :
   have hz : ∀ a ∈ (Block.mk 0 C.space).footprint, (Data.init [] : Data 5).mem a = 0 := by
     change ∀ a ∈ (Block.mk 0 0).footprint, _
     simp [Block.footprint]
-  obtain ⟨ν₀, τ_pref, hex, hprob⟩ :=
+  obtain ⟨ν₀, τ_pref, -, -, -, hex, hprob⟩ :=
     C.reachable_step_whp_ofFn 3 ops PUnit.unit hx (by simp [Data.init]) (fun j => Fin.elim0 j)
       hz hv trivial
   refine ⟨ν₀, τ_pref, hex, ?_⟩

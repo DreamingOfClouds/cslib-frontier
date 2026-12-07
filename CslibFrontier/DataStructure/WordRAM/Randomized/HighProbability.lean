@@ -1595,9 +1595,11 @@ theorem seq_whp_ofFn (C : HighProbStateTransitionImpl P D w base params s₀)
 
 /-- **Per-operation w.h.p. bound after an arbitrary-length oblivious prefix
 (`reachable_step_whp_ofFn`).**
-After executing *any* admissible oblivious prefix `ops` (regardless of `ops.length`), preparing the
-next admissible operation `o` and running `P.code.program out` halts within `C.worstCaseTime + 1`
-instructions in `evalRand` with probability at least `1 - C.failureProb`. -/
+Starting from zeroed `[base, base + C.space)`, `P.initFresh` halts within `C.initTime` worst-case
+instructions with output distribution `ν₀`. After executing *any* admissible oblivious prefix `ops`
+(regardless of `ops.length`) from `ν₀`, preparing the next admissible operation `o` and running
+`P.code.program out` halts within `C.worstCaseTime + 1` instructions in `evalRand` with
+probability at least `1 - C.failureProb`. -/
 theorem reachable_step_whp_ofFn (C : HighProbStateTransitionImpl P D w base params s₀)
     {stepFn : (s : D.State) → (o : D.Op) → D.State × D.Result o} [D.HasStepFn stepFn]
     (out : Fin r_ds) {x : Data r_ds} (ops : List D.Op) (o : D.Op)
@@ -1607,6 +1609,14 @@ theorem reachable_step_whp_ofFn (C : HighProbStateTransitionImpl P D w base para
     (hv : D.ValidHistory s₀ ops)
     (hvo : D.valid (D.run s₀ ops).1 o) :
     ∃ (ν₀ : PMF (C.Seed × Data r_ds)) (τ_pref : PMF (WhpSeqOutcome C.Seed D r_ds)),
+      RandHaltsWithin w (P.initFresh.program out) ⟨0, x⟩ (C.initTime + 1) ∧
+      evalRand w (P.initFresh.program out) (C.initTime + 1) ⟨0, x⟩ =
+        ν₀.map (fun p => RandCfg.halted (p.2.regs out) p.2) ∧
+      (∀ p ∈ ν₀.support,
+        p.2.Bounded w ∧
+        p.2.regs P.frontierReg = base + C.space ∧
+        C.rep p.1 s₀ p.2 ∧
+        Modifies (Block.mk base C.space).footprint x.mem p.2.mem) ∧
       C.ExecWhpSteps out ops
         (ν₀.map fun p => WhpSeqOutcome.ofCoupled ⟨p.1, s₀, p.2⟩) τ_pref ∧
       1 - C.failureProb ≤
@@ -1620,7 +1630,7 @@ theorem reachable_step_whp_ofFn (C : HighProbStateTransitionImpl P D w base para
             C.rep q.1 (D.stepFn (D.run s₀ ops).1 o).1 q.2 ∧
             q.2.Bounded w ∧
             Modifies (Block.mk base C.space).footprint p.2.mem q.2.mem} := by
-  obtain ⟨ν₀, τ_pref, -, -, -, hex, hrep_pref, hseed_pref, -, -⟩ :=
+  obtain ⟨ν₀, τ_pref, hhalts₀, heval₀, hsupp₀, hex, hrep_pref, hseed_pref, -, -⟩ :=
     C.seq_whp out ops hx hfr hpar hz ((D.validOpSeq_iff_validHistory s₀ ops).mpr hv)
   have htr_eq := hex.transcript_eq_ofFn (s := s₀) (acc := []) fun tr htr => by
     supp_cases htr with ⟨_, _, rfl⟩; exact ⟨rfl, rfl⟩
@@ -1635,8 +1645,9 @@ theorem reachable_step_whp_ofFn (C : HighProbStateTransitionImpl P D w base para
     rintro p hp
     supp_cases hp [ν_cur] with ⟨tr, htr, rfl⟩
     exact (htr_eq tr htr).1 ▸ hrep_pref tr htr
-  refine ⟨ν₀, τ_pref, hex, (C.step_whp_ofFn out o ν_cur hvo hseed_cur hrep_cur).trans
-    (MeasureTheory.measure_mono fun cfg hcfg => ?_)⟩
+  refine ⟨ν₀, τ_pref, hhalts₀, heval₀, hsupp₀, hex,
+    (C.step_whp_ofFn out o ν_cur hvo hseed_cur hrep_cur).trans
+      (MeasureTheory.measure_mono fun cfg hcfg => ?_)⟩
   rcases hcfg with ⟨p, q, hp, rfl, hdec, hgrep, hbdd, hmod⟩
   exact ⟨p, q, hp, rfl, hdec, ⟨_, hgrep⟩, hbdd, hmod⟩
 
