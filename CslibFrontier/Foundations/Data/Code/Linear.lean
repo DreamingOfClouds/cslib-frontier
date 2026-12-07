@@ -13,7 +13,7 @@ public import Mathlib.Analysis.SpecialFunctions.Log.Base
 public import Mathlib.LinearAlgebra.Dimension.Finrank
 public import Mathlib.LinearAlgebra.Pi
 import CslibFrontier.Foundations.Analysis.SpecialFunctions.Logb
-import CslibFrontier.Foundations.Data.BitString.Parity
+import CslibFrontier.Foundations.Data.BitString.Parity.Complete
 import Mathlib.Data.Fintype.BigOperators
 import Mathlib.FieldTheory.Finiteness
 import Mathlib.LinearAlgebra.Dimension.Constructions
@@ -35,11 +35,12 @@ and shortening (`Code.shorten`, `Code.shortenLinear`), together with cardinality
 kernels of linear maps. Puncturing lowers the minimum distance by at most the number of deleted
 coordinates (`Cslib.Code.minDist_le_minDist_puncture_add`).
 
-Appending the parity of its bits to each word of a binary code makes all distances even, which
-raises an odd minimum distance by one; deleting a coordinate undoes this. So a binary code of
-length `n` with `M` words and minimum distance at least `2 t + 1` exists iff one of length `n + 1`
-with `M` words and minimum distance at least `2 t + 2` does: in the usual notation for the largest
-size of a binary code, `A(n, 2 t + 1) = A(n + 1, 2 t + 2)`
+Appending the parity of its bits to each word of a binary code
+(`Cslib.BitString.parityComplete false`) makes all distances even, which raises an odd minimum
+distance by one; deleting a coordinate undoes this. So a binary code of length `n` with `M` words
+and minimum distance at least `2 t + 1` exists iff one of length `n + 1` with `M` words and
+minimum distance at least `2 t + 2` does: in the usual notation for the largest size of a binary
+code, `A(n, 2 t + 1) = A(n + 1, 2 t + 2)`
 (`Cslib.Code.exists_card_eq_and_two_mul_add_one_le_minDist_iff`).
 
 ## Main definitions
@@ -349,39 +350,15 @@ section ParityExtension
 
 open Finset
 
-/-- Appending the parity bit to two binary words rounds their distance up to an even number. -/
-private theorem hammingDist_snoc_parity {n : ℕ} (x y : Fin n → Bool) :
-    hammingDist (Fin.snoc x (parity n x) : Fin (n + 1) → Bool) (Fin.snoc y (parity n y)) =
-      hammingDist x y + hammingDist x y % 2 := by
-  have hsnoc : hammingDist (Fin.snoc x (parity n x) : Fin (n + 1) → Bool)
-      (Fin.snoc y (parity n y)) = hammingDist x y + if parity n x = parity n y then 0 else 1 := by
-    simp only [hammingDist, card_filter, Fin.sum_univ_castSucc, Fin.snoc_castSucc, Fin.snoc_last,
-      ne_eq, ite_not]
-  have hpar : (parity n x ^^ parity n y) = decide (hammingDist x y % 2 = 1) := by
-    change (parityOn univ x ^^ parityOn univ y) = _
-    rw [← parityOn_add, parityOn, hammingDist]
-    congr 3
-  rw [hsnoc]
-  congr 1
-  revert hpar
-  rcases Nat.mod_two_eq_zero_or_one (hammingDist x y) with h | h <;> rw [h] <;>
-    cases parity n x <;> cases parity n y <;> decide
-
-/-- Exactly one coordinate of `Fin (n + 1)` lies outside the image of `Fin.castSucc`. -/
-private theorem card_sdiff_image_castSucc (n : ℕ) :
-    #(univ \ univ.image (Fin.castSucc : Fin n → Fin (n + 1))) = 1 := by
-  rw [card_sdiff_of_subset (subset_univ _), card_univ, Fintype.card_fin,
-    card_image_of_injective _ (Fin.castSucc_injective n), card_univ, Fintype.card_fin]
-  omega
-
 /-- **Odd minimum distance is even minimum distance one coordinate longer.** For every `t`, a
 binary code of length `n` with `M` words and minimum distance at least `2 t + 1` exists iff a binary
 code of length `n + 1` with `M` words and minimum distance at least `2 t + 2` exists. Writing
 `A(n, d)` for the largest number of words in a binary code of length `n` and minimum distance at
 least `d`, this is the classical identity `A(n, 2 t + 1) = A(n + 1, 2 t + 2)`.
 
-Appending to each word the parity of its bits makes every distance even, so it raises the odd
-distances by one and keeps the others; deleting the last coordinate lowers every distance by at
+Appending to each word the parity of its bits (`BitString.parityComplete false`) makes every
+distance even, so it raises the odd distances by one and keeps the others
+(`BitString.hammingDist_parityComplete`); deleting the last coordinate lowers every distance by at
 most one (`minDist_le_minDist_puncture_add`), and keeps the words distinct because distinct
 codewords differ in at least `2` coordinates. -/
 theorem exists_card_eq_and_two_mul_add_one_le_minDist_iff (n t M : ℕ) :
@@ -391,18 +368,19 @@ theorem exists_card_eq_and_two_mul_add_one_le_minDist_iff (n t M : ℕ) :
         ((2 * t + 2 : ℕ) : ℕ∞) ≤ minDist (D : Set (Fin (n + 1) → Bool)) := by
   constructor
   · rintro ⟨C, rfl, hC⟩
-    let ext : (Fin n → Bool) → Fin (n + 1) → Bool := fun x => Fin.snoc x (parity n x)
-    have hext : Function.Injective ext := fun x y h => by
-      simpa only [ext, Fin.init_snoc] using congrArg Fin.init h
-    refine ⟨C.image ext, card_image_of_injective _ hext, le_minDist_iff.2 ?_⟩
+    have hext : Function.Injective (BitString.parityComplete false (j := n)) := fun x y h => by
+      simpa only [BitString.parityComplete, Fin.init_snoc] using congrArg Fin.init h
+    refine ⟨C.image (BitString.parityComplete false), card_image_of_injective _ hext,
+      le_minDist_iff.2 ?_⟩
     simp only [coe_image, Set.mem_image, mem_coe]
     rintro _ ⟨x, hx, rfl⟩ _ ⟨y, hy, rfl⟩ hxy
     have hd := le_minDist_iff.1 hC x hx y hy fun h => hxy (h ▸ rfl)
-    simp only [ext, hammingDist_snoc_parity x y]
+    rw [BitString.hammingDist_parityComplete]
     norm_cast at hd ⊢
     omega
   · rintro ⟨D, rfl, hD⟩
-    have hle := card_sdiff_image_castSucc n ▸
+    have hcard : #(univ \ univ.image (Fin.castSucc : Fin n → Fin (n + 1))) = 1 := by simp
+    have hle := hcard ▸
       hammingDist_le_hammingDist_comp_add (α := Bool) (Fin.castSucc : Fin n → Fin (n + 1))
     have hinj : Set.InjOn (fun u : Fin (n + 1) → Bool => u ∘ Fin.castSucc) D := by
       intro u hu v hv huv
@@ -415,7 +393,7 @@ theorem exists_card_eq_and_two_mul_add_one_le_minDist_iff (n t M : ℕ) :
       omega
     refine ⟨D.image fun u => u ∘ Fin.castSucc, card_image_of_injOn hinj, ?_⟩
     have hP := minDist_le_minDist_puncture_add (D : Set (Fin (n + 1) → Bool)) Fin.castSucc
-    rw [card_sdiff_image_castSucc] at hP
+    rw [hcard] at hP
     rw [coe_image]
     change _ ≤ minDist (puncture (D : Set (Fin (n + 1) → Bool)) Fin.castSucc)
     generalize minDist (puncture (D : Set (Fin (n + 1) → Bool)) Fin.castSucc) = m at hP ⊢
