@@ -1,0 +1,320 @@
+"""Unit tests for scripts/bump_next.py."""
+
+from __future__ import annotations
+
+import pathlib
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import bump_next  # noqa: E402
+import check_pin  # noqa: E402
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+OLD, NEW = "a" * 40, "b" * 40
+
+
+def git(root: pathlib.Path, *args: str) -> str:
+    return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *args],
+                          cwd=root, check=True, capture_output=True, text=True).stdout.strip()
+
+
+class RequirementRevTests(unittest.TestCase):
+    def test_real_lakefiles(self) -> None:
+        for path, name in (("lakefile.toml", "cslib"), ("docbuild/lakefile.toml", "doc-gen4"),
+                           ("guide/lakefile.toml", "verso")):
+            text = (ROOT / path).read_text()
+            updated = bump_next.set_requirement_rev(text, name, "NEWREV")
+            before, after = text.splitlines(), updated.splitlines()
+            changed = [(a, b) for a, b in zip(before, after, strict=True) if a != b]
+            self.assertEqual([b for _, b in changed], ['rev = "NEWREV"'], path)
+
+    def test_only_the_named_requirement_changes(self) -> None:
+        text = ('[[require]]\nname = "a"\nrev = "1"\n\n[[require]]\nname = "b"\n'
+                'git = "u"\nrev = "2"\n\n[[lean_lib]]\nname = "c"\n')
+        self.assertEqual(bump_next.set_requirement_rev(text, "b", "9"),
+                         text.replace('rev = "2"', 'rev = "9"'))
+
+    def test_missing_rev_is_a_failure(self) -> None:
+        with self.assertRaises(bump_next.Failure):
+            bump_next.set_requirement_rev('[[require]]\nname = "a"\npath = ".."\n', "a", "9")
+
+
+class MergeTests(unittest.TestCase):
+    def repository(self, directory: str, theirs: str) -> pathlib.Path:
+        root = pathlib.Path(directory)
+        git(root, "init", "-q", "-b", "work")
+        (root / "f").write_text("base\n")
+        git(root, "add", "-A")
+        git(root, "commit", "-qm", "base")
+        git(root, "checkout", "-q", "-b", "main")
+        (root / theirs).write_text("main\n")
+        git(root, "add", "-A")
+        git(root, "commit", "-qm", "main")
+        git(root, "update-ref", "refs/remotes/origin/main", "main")
+        git(root, "checkout", "-q", "work")
+        (root / "f").write_text("work\n")
+        git(root, "commit", "-qam", "work")
+        return root
+
+    def test_clean_merge(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = self.repository(directory, "g")
+            bump_next.merge_main(root)
+            self.assertEqual((root / "g").read_text(), "main\n")
+            self.assertEqual(len(git(root, "show", "-s", "--format=%P").split()), 2)
+
+    def test_conflict_is_abandoned_and_names_the_files(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = self.repository(directory, "f")
+            head = git(root, "rev-parse", "HEAD")
+            with self.assertRaises(bump_next.Failure) as raised:
+                bump_next.merge_main(root)
+            self.assertIn("- `f`", str(raised.exception))
+            self.assertEqual(git(root, "rev-parse", "HEAD"), head)
+            self.assertEqual(git(root, "status", "--porcelain"), "")
+
+
+class AdvancePinTests(unittest.TestCase):
+    def tree(self, directory: str) -> pathlib.Path:
+        root = pathlib.Path(directory)
+        git(root, "init", "-q")
+        (root / "lakefile.toml").write_text(
+            f'[[require]]\nname = "cslib"\ngit = "{check_pin.CSLIB_URL}"\nrev = "{OLD}"\n')
+        (root / "lean-toolchain").write_text("leanprover/lean4:v1\n")
+        (root / "lake-manifest.json").write_text("{}\n")
+        for project, generator in bump_next.GENERATORS:
+            (root / project).mkdir()
+            (root / project / "lakefile.toml").write_text(
+                f'[[require]]\nname = "{generator}"\nrev = "v1"\n')
+            (root / project / "lean-toolchain").write_text("leanprover/lean4:v1\n")
+            (root / project / "lake-manifest.json").write_text("{}\n")
+        git(root, "add", "-A")
+        git(root, "commit", "-qm", "base")
+        return root
+
+    def advance(self, root: pathlib.Path, *, problems=(), stray=False):
+        calls = []
+        real_out = bump_next.out
+
+        def out(command, *, cwd, env=None, timeout=3600):
+            if command[0] == "lake":
+                calls.append((command, cwd.name, env))
+                (cwd / "lake-manifest.json").write_text('{"updated": true}\n')
+                if stray:
+                    (root / "lakefile.toml").with_name("stray.txt").write_text("x\n")
+                    git(root, "add", "-N", "stray.txt")
+                return ""
+            if command[:3] == [sys.executable, "-B", "scripts/check_docs.py"]:
+                return ""
+            return real_out(command, cwd=cwd, env=env, timeout=timeout)
+
+        with mock.patch.object(bump_next, "out", out), \
+                mock.patch.dict("os.environ", {"GH_TOKEN": "secret", "PUSH_TOKEN": "secret"}):
+            made = bump_next.advance_pin(
+                root, NEW, fetch=lambda endpoint, raw=False: "leanprover/lean4:v2\n",
+                check=lambda *files: list(problems))
+        return made, calls
+
+    def test_commits_only_pin_files_without_tokens(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = self.tree(directory)
+            made, calls = self.advance(root)
+            self.assertTrue(made)
+            self.assertEqual([(command, where) for command, where, _ in calls],
+                             [(["lake", "update", "cslib"], root.name),
+                              (["lake", "update"], "docbuild"), (["lake", "update"], "guide")])
+            for _, _, env in calls:
+                self.assertNotIn("GH_TOKEN", env)
+                self.assertNotIn("PUSH_TOKEN", env)
+                self.assertEqual(env["MATHLIB_NO_CACHE_ON_UPDATE"], "1")
+            changed = set(git(root, "show", "--name-only", "--format=", "HEAD").split())
+            self.assertEqual(changed, set(check_pin.PIN_FILES))
+            self.assertIn(f'rev = "{NEW}"', (root / "lakefile.toml").read_text())
+            self.assertIn('rev = "v2"', (root / "guide/lakefile.toml").read_text())
+            self.assertEqual((root / "docbuild/lean-toolchain").read_text(),
+                             "leanprover/lean4:v2\n")
+            self.assertIn(f"advance cslib to {NEW[:7]}", git(root, "show", "-s", "--format=%s"))
+
+    def test_current_pin_is_a_no_op(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = self.tree(directory)
+            with mock.patch.object(bump_next, "out", side_effect=AssertionError):
+                self.assertFalse(bump_next.advance_pin(root, OLD, fetch=None, check=None))
+
+    def test_rejected_pins_are_rolled_back(self) -> None:
+        for kwargs in ({"problems": ["off main"]}, {"stray": True}):
+            with tempfile.TemporaryDirectory() as directory:
+                root = self.tree(directory)
+                head = git(root, "rev-parse", "HEAD")
+                with self.assertRaises(bump_next.Failure) as raised:
+                    self.advance(root, **kwargs)
+                self.assertIn("could not be advanced", str(raised.exception))
+                self.assertEqual(git(root, "rev-parse", "HEAD"), head)
+                self.assertEqual(git(root, "diff", "HEAD", "--", *check_pin.PIN_FILES), "")
+
+
+class ReportTests(unittest.TestCase):
+    def report(self, problems, issue, *, green=False, dry_run=False):
+        with mock.patch.object(bump_next, "tracking_issue", return_value=issue), \
+                mock.patch.object(bump_next, "out", return_value="") as out:
+            result = bump_next.report("o/r", problems, green=green, head=NEW, cwd=ROOT,
+                                      dry_run=dry_run)
+        return result, [call.args[0] for call in out.call_args_list]
+
+    def test_opens_one_issue_with_a_marker(self) -> None:
+        result, commands = self.report([("merge", "conflict"), ("ci", "red")], None)
+        self.assertEqual(result, "opened the tracking issue")
+        self.assertEqual(commands[0][:3], ["gh", "issue", "create"])
+        body = commands[0][commands[0].index("--body") + 1]
+        self.assertIn("conflict\n\nred", body)
+        self.assertEqual(bump_next.MARKER.search(body)[1], "ci merge")
+
+    def test_comments_when_the_problems_change_and_not_otherwise(self) -> None:
+        result, commands = self.report([("ci", "red")], {"number": 7, "marker": "merge"})
+        self.assertEqual(result, "commented on #7")
+        self.assertEqual(commands[0][:4], ["gh", "issue", "comment", "7"])
+        result, commands = self.report([("ci", "red")], {"number": 7, "marker": "ci"})
+        self.assertEqual((result, commands), ("#7 already reports this", []))
+
+    def test_closes_only_when_green(self) -> None:
+        issue = {"number": 7, "marker": "ci"}
+        self.assertEqual(self.report([], issue), ("nothing to report", []))
+        result, commands = self.report([], issue, green=True)
+        self.assertEqual(result, "closed #7")
+        self.assertEqual(commands[0][:4], ["gh", "issue", "close", "7"])
+        self.assertEqual(self.report([], None, green=True), ("nothing to report", []))
+
+    def test_dry_run_writes_nothing(self) -> None:
+        result, commands = self.report([("pin", "no tag")], None, dry_run=True)
+        self.assertIn("would report", result)
+        self.assertEqual(commands, [])
+        self.assertEqual(self.report([], {"number": 7, "marker": "x"}, green=True, dry_run=True),
+                         ("closed #7", []))
+
+
+class CiStateTests(unittest.TestCase):
+    def state(self, runs):
+        with mock.patch.object(bump_next, "gh_json", return_value={"workflow_runs": runs}):
+            return bump_next.ci_state("o/r", NEW, cwd=ROOT)[0]
+
+    def test_newest_run_decides(self) -> None:
+        run = lambda created, status, conclusion: {  # noqa: E731
+            "created_at": created, "status": status, "conclusion": conclusion, "html_url": "u"}
+        self.assertEqual(self.state([]), "none")
+        self.assertEqual(self.state([run("1", "completed", "failure"),
+                                     run("2", "completed", "success")]), "success")
+        self.assertEqual(self.state([run("2", "completed", "timed_out"),
+                                     run("1", "completed", "success")]), "failure")
+        self.assertEqual(self.state([run("1", "in_progress", None)]), "running")
+        # A cancelled run says nothing about the head: start another.
+        self.assertEqual(self.state([run("1", "completed", "cancelled")]), "none")
+
+
+class RunTests(unittest.TestCase):
+    def run_job(self, *, exists=True, ci=("success", "u"), merge=None, pin=False, pushed=None,
+                dry_run=False):
+        """Run with Git and GitHub replaced: `merge` and `pushed` are the errors those steps
+        raise, `pin` whether the pin moves. Returns the log, the reported problems and `green`,
+        and the commands that would have changed GitHub."""
+        heads = iter([OLD, NEW if (pin or (merge is None and not exists)) else OLD])
+        commands = []
+
+        def out(command, *, cwd, env=None, timeout=3600):
+            commands.append(command)
+            if command[:2] == ["git", "ls-remote"]:
+                if command[2] == check_pin.CSLIB_URL:
+                    return f"{NEW}\trefs/heads/main\n"
+                return "x\n" if exists else ""
+            if command[:2] == ["git", "rev-parse"]:
+                return next(heads) + "\n"
+            return ""
+
+        reported = {}
+
+        def report(repo, problems, *, green, head, cwd, dry_run):
+            reported.update(problems=[kind for kind, _ in problems], green=green, head=head)
+            return "reported"
+
+        with mock.patch.object(bump_next, "out", out), \
+                mock.patch.object(bump_next, "merge_main", side_effect=merge), \
+                mock.patch.object(bump_next, "advance_pin", return_value=pin), \
+                mock.patch.object(bump_next, "push", side_effect=pushed) as push, \
+                mock.patch.object(bump_next, "ci_state", return_value=ci), \
+                mock.patch.object(bump_next, "report", report):
+            log = bump_next.run("o/r", pathlib.Path("/nonexistent/tree"), dry_run=dry_run,
+                                pin=True, root=ROOT)
+        dispatched = any(command[:3] == ["gh", "workflow", "run"] for command in commands)
+        return log, reported, push.called, dispatched
+
+    def test_current_green_branch_changes_nothing(self) -> None:
+        _, reported, pushed, dispatched = self.run_job()
+        self.assertEqual((reported["problems"], reported["green"]), ([], True))
+        self.assertFalse(pushed or dispatched)
+
+    def test_moved_pin_is_pushed_and_built(self) -> None:
+        _, reported, pushed, dispatched = self.run_job(pin=True)
+        self.assertTrue(pushed and dispatched)
+        self.assertEqual((reported["green"], reported["head"]), (False, NEW))
+
+    def test_failed_ci_is_reported_even_when_the_branch_moves(self) -> None:
+        _, reported, _, dispatched = self.run_job(ci=("failure", "u"), pin=True)
+        self.assertEqual(reported["problems"], ["ci"])
+        self.assertTrue(dispatched)
+        _, reported, pushed, dispatched = self.run_job(ci=("failure", "u"))
+        self.assertEqual(reported["problems"], ["ci"])
+        self.assertFalse(pushed or dispatched)
+
+    def test_conflict_leaves_the_pin_and_the_branch(self) -> None:
+        _, reported, pushed, dispatched = self.run_job(merge=bump_next.Failure("conflict"))
+        self.assertEqual(reported["problems"], ["merge"])
+        self.assertFalse(pushed or dispatched)
+
+    def test_head_without_a_run_gets_one(self) -> None:
+        _, _, pushed, dispatched = self.run_job(ci=("none", ""))
+        self.assertTrue(dispatched and not pushed)
+
+    def test_new_branch_is_created(self) -> None:
+        _, reported, pushed, dispatched = self.run_job(exists=False, pin=True)
+        self.assertTrue(pushed and dispatched)
+        self.assertEqual(reported["problems"], [])
+
+    def test_rejected_push_is_reported_and_starts_no_run(self) -> None:
+        _, reported, _, dispatched = self.run_job(pin=True, pushed=bump_next.Failure("no"))
+        self.assertEqual(reported["problems"], ["push"])
+        self.assertFalse(dispatched)
+        self.assertEqual(reported["head"], OLD)
+
+    def test_dry_run_pushes_and_dispatches_nothing(self) -> None:
+        log, _, pushed, dispatched = self.run_job(pin=True, dry_run=True)
+        self.assertFalse(pushed or dispatched)
+        self.assertIn(f"would push {NEW} to bump/next", log)
+
+
+class PushTests(unittest.TestCase):
+    def test_token_goes_only_on_the_push_command(self) -> None:
+        done = subprocess.CompletedProcess([], 0, "", "")
+        with mock.patch.object(bump_next, "sh", return_value=done) as sh, \
+                mock.patch.dict("os.environ", {"PUSH_TOKEN": "t0ken", "GH_TOKEN": "other"}):
+            bump_next.push(ROOT, "o/r")
+        command = sh.call_args.args[0]
+        self.assertEqual(command[-3:], ["push", "https://github.com/o/r.git",
+                                        "HEAD:refs/heads/bump/next"])
+        self.assertNotIn("--force", command)
+        self.assertTrue(any("extraheader" in part for part in command))
+
+    def test_workflow_rejection_names_the_secret(self) -> None:
+        failed = subprocess.CompletedProcess(
+            [], 1, "", "refusing to allow a GitHub App to create or update workflow "
+                       "`.github/workflows/x.yml` without `workflows` permission")
+        with mock.patch.object(bump_next, "sh", return_value=failed):
+            with self.assertRaises(bump_next.Failure) as raised:
+                bump_next.push(ROOT, "o/r")
+        self.assertIn("BUMP_NEXT_TOKEN", str(raised.exception))
+
+
+if __name__ == "__main__":
+    unittest.main()
