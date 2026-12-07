@@ -10,6 +10,7 @@ module
 public import CslibFrontier.Init
 public import CslibFrontier.Foundations.Data.BitString.Basic
 public import CslibFrontier.Foundations.Data.Code.ParityCheck
+import CslibFrontier.Foundations.Data.Code.HammingBound
 import Mathlib.Data.Finset.SymmDiff
 
 /-!
@@ -22,7 +23,11 @@ of its syndrome cosets `syndrome H ⁻¹' {s}` have minimum distance at least `3
 
 Taking column `i : Fin n` to be the `⌈log₂ (n + 1)⌉`-bit binary numeral of `i + 1` gives the
 shortened binary Hamming parity-check matrix `hammingCheckMatrix n` (at `n = 2 ^ m - 1`, the
-classic `[2 ^ m - 1, 2 ^ m - 1 - m, 3]` Hamming code [MacWilliamsSloane1977, Chapter 1, §7]). Its
+classic `[2 ^ m - 1, 2 ^ m - 1 - m, 3]` Hamming code [MacWilliamsSloane1977, Chapter 1, §7]). At
+that length the code has `2 ^ (n - m)` words (`card_hammingParityCheckCode`) and is perfect: every
+word is within distance `1` of a codeword (`exists_hammingDist_le_one_hammingParityCheckCode`),
+because the `m` parity checks leave at least `2 ^ (n - m)` words and the Hamming bound at radius `1`
+allows at most `2 ^ n / (n + 1) = 2 ^ (n - m)`. For general `n`, its
 `2 ^ ⌈log₂ (n + 1)⌉ ≤ max 1 (2 * n)` syndrome fibers partition the Boolean cube `Fin n → Bool` into
 pairwise-disjoint codes of minimum distance at least `3`, formalizing Lemma 1 of
 [Sergeev2026UniqueDisjointness, §2, p. 3] (`exists_partition_minDist_three`). Transporting the
@@ -45,6 +50,10 @@ symmetric difference of size at least `3` (`three_le_card_symmDiff_of_finsetHamm
 * `Cslib.Code.three_le_minDist_hammingParityCheckCode`,
   `Cslib.Code.three_le_minDist_hammingSyndrome_preimage`: the shortened binary Hamming code and its
   syndrome fibers have minimum distance at least `3`.
+* `Cslib.Code.card_hammingParityCheckCode`: at length `n = 2 ^ m - 1`, the binary Hamming code
+  has `2 ^ (n - m)` words.
+* `Cslib.Code.exists_hammingDist_le_one_hammingParityCheckCode`: at length `n = 2 ^ m - 1`, the
+  binary Hamming code is perfect: every word is within distance `1` of a codeword.
 * `Cslib.Code.two_pow_clog_succ_le_two_mul`, `Cslib.Code.two_pow_clog_succ_le_max`: the syndrome
   count `2 ^ ⌈log₂ (n + 1)⌉` is at most `2 * n` for `1 ≤ n` (and `max 1 (2 * n)` for all `n`).
 * `Cslib.Code.exists_partition_minDist_three`: Lemma 1 of [Sergeev2026UniqueDisjointness]: for
@@ -161,6 +170,54 @@ theorem three_le_minDist_hammingSyndrome_preimage (n : ℕ)
     3 ≤ minDist (syndrome (hammingCheckMatrix n) ⁻¹' {s}) :=
   (three_le_minDist_hammingParityCheckCode n).trans
     (minDist_parityCheckCode_le_syndrome_preimage (hammingCheckMatrix n) s)
+
+/-- A Hamming ball of radius `1` in `Fin n → Bool` has `n + 1` words. -/
+private theorem card_hammingBall_one (n : ℕ) :
+    #{y : Fin n → Bool | hammingDist (0 : Fin n → Bool) y ≤ 1} = n + 1 := by
+  rw [card_filter_hammingDist_le_eq_sum, sum_range_succ, sum_range_one,
+    card_filter_hammingDist_eq_choose_mul_pow (q := 2) (fun _ => rfl),
+    card_filter_hammingDist_eq_choose_mul_pow (q := 2) (fun _ => rfl)]
+  simp [add_comm]
+
+/-- The words of `parityCheckCode (hammingCheckMatrix n)`, as a `Finset`, are more than `2 * 1`
+apart: the hypothesis of the Hamming bound at radius `1`. -/
+private theorem two_lt_minDist_filter_mem_hammingParityCheckCode (n : ℕ) :
+    2 * ((1 : ℕ) : ℕ∞) < minDist (({x : Fin n → Bool | x ∈ parityCheckCode (hammingCheckMatrix n)} :
+      Finset (Fin n → Bool)) : Set (Fin n → Bool)) := by
+  rw [coe_filter]
+  simp only [mem_univ, true_and]
+  exact lt_of_lt_of_le (by norm_num) (three_le_minDist_hammingParityCheckCode n)
+
+/-- **The binary Hamming code has `2 ^ (n - m)` words** at length `n = 2 ^ m - 1`, so it is the
+`[2 ^ m - 1, 2 ^ m - 1 - m, 3]` code. Its `m` parity checks leave at least `2 ^ (n - m)` words
+(`pow_card_le_card_parityCheckCode`), and since its minimum distance is at least `3`, the Hamming
+bound at radius `1` allows at most `2 ^ n / (n + 1) = 2 ^ (n - m)`. -/
+theorem card_hammingParityCheckCode {n m : ℕ} (hn : n + 1 = 2 ^ m) :
+    Nat.card (parityCheckCode (hammingCheckMatrix n)) = 2 ^ (n - m) := by
+  have hm : Nat.clog 2 (n + 1) = m := by rw [hn, Nat.clog_pow _ _ Nat.one_lt_two]
+  have hmn : m ≤ n := by have := Nat.lt_two_pow_self (n := m); omega
+  have hlow := pow_card_le_card_parityCheckCode (hammingCheckMatrix n)
+  have hup := card_mul_card_filter_hammingDist_le_le_prod
+    (two_lt_minDist_filter_mem_hammingParityCheckCode n) 0
+  rw [(card_hammingBall_one n).trans hn, ← Fintype.card_subtype, ← Nat.card_eq_fintype_card] at hup
+  simp only [Fintype.card_bool, Fintype.card_fin, hm, prod_const, card_univ] at hlow hup
+  rw [show 2 ^ n = 2 ^ (n - m) * 2 ^ m by rw [← pow_add, Nat.sub_add_cancel hmn]] at hlow hup
+  exact Nat.eq_of_mul_eq_mul_right (Nat.two_pow_pos m) (le_antisymm hup hlow)
+
+/-- **The binary Hamming code is perfect**: at length `n = 2 ^ m - 1`, every word is within
+distance `1` of a codeword, which is unique because the minimum distance is at least `3`
+(`eq_of_hammingDist_le_of_two_mul_lt_minDist`). The code meets the Hamming bound at radius `1`
+(`card_hammingParityCheckCode`), so its radius-`1` balls cover the cube
+(`card_mul_card_filter_hammingDist_le_eq_prod_iff`). -/
+theorem exists_hammingDist_le_one_hammingParityCheckCode {n m : ℕ} (hn : n + 1 = 2 ^ m)
+    (y : Fin n → Bool) : ∃ x ∈ parityCheckCode (hammingCheckMatrix n), hammingDist x y ≤ 1 := by
+  have hmn : m ≤ n := by have := Nat.lt_two_pow_self (n := m); omega
+  obtain ⟨x, hx, hxy⟩ := (card_mul_card_filter_hammingDist_le_eq_prod_iff
+    (two_lt_minDist_filter_mem_hammingParityCheckCode n) 0).1 (by
+      rw [(card_hammingBall_one n).trans hn, ← Fintype.card_subtype, ← Nat.card_eq_fintype_card,
+        card_hammingParityCheckCode hn, ← pow_add, Nat.sub_add_cancel hmn]
+      simp) y
+  exact ⟨x, (mem_filter.1 hx).2, hxy⟩
 
 /-- For `1 ≤ n`, the number of Hamming syndromes `2 ^ ⌈log₂ (n + 1)⌉` is at most `2 * n`. -/
 theorem two_pow_clog_succ_le_two_mul {n : ℕ} (hn : 1 ≤ n) :
