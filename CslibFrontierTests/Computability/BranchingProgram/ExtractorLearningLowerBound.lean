@@ -1,0 +1,260 @@
+/-
+Copyright (c) 2026 Samuel Schlesinger. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Samuel Schlesinger
+-/
+
+module
+-- upstream: local-only (tests)
+
+public import CslibFrontier.Computability.BranchingProgram.ExtractorLearningLowerBound
+import Mathlib.Tactic.Linarith
+import Mathlib.Tactic.NormNum
+import Mathlib.Tactic.Ring
+
+/-!
+# Tests for Second-Moment Extractor and Parity-Learning Lower Bounds
+
+Strict-`module` client checks (ordinary `import`, zero `import all`, zero `native_decide`, zero
+`sorry`) covering:
+* Concrete `n = 1` (`m = 1`, exact `3 / 4` success probability) and `n = 2` (`m = 0`, exact
+  `1 / 4 = 2 ^ 0 / 2 ^ 2` tightness) `ReadOnceProgram` learners on inner product modulo two, plus
+  the degenerate empty-secret case of `learningSuccProb_le_two_pow_div_card`;
+* Concrete `IsSecondMomentExtractor` and `IsL2Extractor` (`IsSecondMomentExtractor.toL2Extractor`
+  Markov bridge) positive and negative witnesses on `BitString 2`;
+* Concrete bit-by-bit `ReadOnceProgram` stream encoding (`encodeSample`, `encodeSampleStream`)
+  witness for `n = 1`, `m = 1`;
+* Concrete non-vacuous `n = 100` regime witness directly instantiating
+  `learningSuccProb_le_of_isSecondMomentExtractor` with `isSecondMomentExtractor_dotProduct 100
+  (3 / 5)`, `S = Unit`, `m = 1`;
+* Concrete `n = 20` and `n = 100` witnesses directly exercising
+  `parityLearning_memory_sample_lower_bound` and `readOnceProgram_parityLearning_lower_bound`.
+-/
+
+public section
+
+namespace CslibFrontierTests.Computability.BranchingProgram.ExtractorLearningLowerBound
+
+open Finset Cslib Cslib.BitString Cslib.BranchingPrograms Cslib.BranchingPrograms.Learning
+
+/-- Helper refuting both disjuncts of the Raz parity-learning lower bound for `S = Unit`, `m = 1`,
+and any `n ≥ 1`. -/
+private theorem not_unit_memory_or_one_sample {n : ℕ} (hn : 1 ≤ n) :
+    ¬ ((2 : ℝ) ^ ((n : ℝ) ^ 2 / 400) ≤ Fintype.card Unit ∨
+      (2 : ℝ) ^ ((n : ℝ) / 40) ≤ (1 : ℕ)) := by
+  have hn_pos : (0 : ℝ) < n := Nat.cast_pos.mpr hn
+  rintro (hS | hm)
+  · rw [Fintype.card_unit, Nat.cast_one] at hS
+    have hgt : (1 : ℝ) < (2 : ℝ) ^ ((n : ℝ) ^ 2 / 400) :=
+      Real.one_lt_rpow (by norm_num : (1 : ℝ) < 2) (by positivity)
+    linarith
+  · rw [Nat.cast_one] at hm
+    have hgt : (1 : ℝ) < (2 : ℝ) ^ ((n : ℝ) / 40) :=
+      Real.one_lt_rpow (by norm_num : (1 : ℝ) < 2) (by positivity)
+    linarith
+
+/-- Concrete `n = 1`, `m = 1`, width-`2` `ReadOnceProgram 1 Bool (BitString 1 × Bool)` with decoder
+`guess` that recovers `x : BitString 1` on `3` of the `4` `(x, a_0)` pairs (`learningSuccProb =
+3 / 4`), strictly below the `2 ^ 1 / 2 = 1` query-bit bound. -/
+theorem witness_one_bit_learner :
+    let P : ReadOnceProgram 1 Bool (BitString 1 × Bool) :=
+      { start := false
+        step := fun _ s ab => if ab.1 0 then ab.2 else s
+        accept := id }
+    let guess : Bool → BitString 1 := fun s _ => s
+    P.finalState (fun _ => (fun _ => true, (fun _ => true : BitString 1) ⬝ᵥ (fun _ => true))) =
+      true ∧
+    P.finalState (fun _ => (fun _ => true, (fun _ => true : BitString 1) ⬝ᵥ (fun _ => false))) =
+      false ∧
+    learningSuccProb P guess (fun a x => a ⬝ᵥ x) = 3 / 4 ∧
+    learningSuccProb P guess (fun a x => a ⬝ᵥ x) ≤
+      (2 : ℝ) ^ 1 / Fintype.card (BitString 1) := by
+  intro P guess
+  have hnum : #{p : BitString 1 × (Fin 1 → BitString 1) |
+      guess (P.finalState fun i => (p.2 i, (p.2 i) ⬝ᵥ p.1)) = p.1} = 3 := by decide
+  have hden : Fintype.card (BitString 1 × (Fin 1 → BitString 1)) = 4 := by decide
+  refine ⟨by decide, by decide, ?_, learningSuccProb_le_two_pow_div_card _ _ _⟩
+  unfold learningSuccProb
+  rw [hnum, hden]
+  norm_num
+
+/-- Concrete `n = 2`, `m = 0` trivial `ReadOnceProgram 0 Unit (BitString 2 × Bool)` attaining the
+exact `1 / 4 = 2 ^ 0 / 2 ^ 2` query-bit upper bound, plus the empty-secret boundary case. -/
+theorem witness_zero_sample_tight_and_empty_secret :
+    let P : ReadOnceProgram 0 Unit (BitString 2 × Bool) :=
+      { start := ()
+        step := fun i => Fin.elim0 i
+        accept := fun _ => false }
+    let guess : Unit → BitString 2 := fun _ _ => false
+    learningSuccProb P guess (fun a x => a ⬝ᵥ x) = 1 / 4 ∧
+    learningSuccProb P guess (fun a x => a ⬝ᵥ x) = (2 : ℝ) ^ 0 / Fintype.card (BitString 2) ∧
+    (∀ (Q : ReadOnceProgram 1 Unit (Empty × Bool)) (g : Unit → Empty) (M : Empty → Empty → Bool),
+      learningSuccProb Q g M ≤ (2 : ℝ) ^ 1 / Fintype.card Empty) := by
+  intro P guess
+  have hnum : #{p : BitString 2 × (Fin 0 → BitString 2) |
+      guess (P.finalState fun i => (p.2 i, (p.2 i) ⬝ᵥ p.1)) = p.1} = 1 := by decide
+  have hden : Fintype.card (BitString 2 × (Fin 0 → BitString 2)) = 4 := by decide
+  have hcard : Fintype.card (BitString 2) = 4 := by decide
+  have heq : learningSuccProb P guess (fun a x => a ⬝ᵥ x) = 1 / 4 := by
+    unfold learningSuccProb
+    rw [hnum, hden]
+    norm_num
+  refine ⟨heq, ?_, fun Q g M => learningSuccProb_le_two_pow_div_card Q g M⟩
+  rw [heq, hcard]
+  norm_num
+
+/-- Concrete `IsSecondMomentExtractor` and `IsSecondMomentExtractor.toL2Extractor` (Markov bridge
+to [GargRazTal2018, Definition 2.1]) checks on `BitString 2` at `c = 1 / 2` on the uniform
+distribution `q x = 1 / 4`. -/
+theorem witness_dotProduct_secondMoment_and_l2 :
+    (∑ a : BitString 2,
+      (∑ x : BitString 2, ((1 / 4 : ℝ) * signVal (a ⬝ᵥ x))) ^ 2) / Fintype.card (BitString 2) ≤
+      (2 : ℝ) ^ (-(2 * ((1 - (1 / 2 : ℝ)) * 2 / 2))) ∧
+    (#{a : BitString 2 |
+      (2 : ℝ) ^ (-(1 / 4 : ℝ)) ≤ |∑ x : BitString 2, (1 / 4 : ℝ) * signVal (a ⬝ᵥ x)|} : ℝ) /
+      Fintype.card (BitString 2) ≤
+      (2 : ℝ) ^ (-(2 * ((1 - (1 / 2 : ℝ)) * 2 / 2 - 1 / 4))) := by
+  have hExt := isSecondMomentExtractor_dotProduct 2 (1 / 2)
+  have hcard : Fintype.card (BitString 2) = 4 := by
+    simp [BitString, Fintype.card_bool, Fintype.card_fin]
+  have hq0 : ∀ _ : BitString 2, (0 : ℝ) ≤ 1 / 4 := fun _ => by norm_num
+  have hq1 : ∑ _ : BitString 2, (1 / 4 : ℝ) = 1 := by simp [hcard]
+  have hq2 : ∑ _ : BitString 2, (1 / 4 : ℝ) ^ 2 ≤
+      (2 : ℝ) ^ ((1 / 2 : ℝ) * (2 : ℕ)) / Fintype.card (BitString 2) := by
+    simp only [Finset.sum_const, Finset.card_univ, nsmul_eq_mul, hcard]
+    norm_num
+  refine ⟨hExt (fun _ => 1 / 4) hq0 hq1 hq2, ?_⟩
+  refine hExt.toL2Extractor (1 / 4) (fun _ => 1 / 4) hq0 hq1 ?_
+  simpa only [show 2 * ((1 / 2 : ℝ) * (2 : ℕ) / 2) = (1 / 2 : ℝ) * (2 : ℕ) by ring] using hq2
+
+/-- Negative witness on `BitString 2`: the constant all-`false` matrix fails both
+`IsSecondMomentExtractor` and `IsL2Extractor` at `(k, ℓ, r) = (1, 1, 1)` on the uniform
+distribution `q x = 1 / 4` (every row has signed bias `1`). -/
+theorem witness_constant_matrix_not_extractor :
+    ¬ IsSecondMomentExtractor (fun _ _ : BitString 2 => false) 1 1 ∧
+    ¬ IsL2Extractor (fun _ _ : BitString 2 => false) 1 1 1 := by
+  have hcard : Fintype.card (BitString 2) = 4 := by
+    simp [BitString, Fintype.card_bool, Fintype.card_fin]
+  have hq0 : ∀ _ : BitString 2, (0 : ℝ) ≤ 1 / 4 := fun _ => by norm_num
+  have hq1 : ∑ _ : BitString 2, (1 / 4 : ℝ) = 1 := by simp [hcard]
+  have hq2_sm : ∑ _ : BitString 2, (1 / 4 : ℝ) ^ 2 ≤
+      (2 : ℝ) ^ (1 : ℝ) / Fintype.card (BitString 2) := by
+    simp only [Finset.sum_const, Finset.card_univ, nsmul_eq_mul, hcard]
+    norm_num
+  have hq2_l2 : ∑ _ : BitString 2, (1 / 4 : ℝ) ^ 2 ≤
+      (2 : ℝ) ^ (2 * (1 : ℝ)) / Fintype.card (BitString 2) := by
+    simp only [Finset.sum_const, Finset.card_univ, nsmul_eq_mul, hcard]
+    norm_num
+  constructor
+  · intro h
+    have hbd := h (fun _ => 1 / 4) hq0 hq1 hq2_sm
+    simp only [signVal_false, mul_one, Finset.sum_const, Finset.card_univ, nsmul_eq_mul,
+      hcard] at hbd
+    norm_num at hbd
+  · intro h
+    have hbd := h (fun _ => 1 / 4) hq0 hq1 hq2_l2
+    have hall : ∀ _a : BitString 2,
+        (2 : ℝ) ^ (-(1 : ℝ)) ≤ |∑ _x : BitString 2, (1 / 4 : ℝ) * signVal false| := by
+      intro _
+      simp only [signVal_false, mul_one, Finset.sum_const, Finset.card_univ, nsmul_eq_mul, hcard]
+      norm_num
+    have hfilt : #{a : BitString 2 |
+        (2 : ℝ) ^ (-(1 : ℝ)) ≤ |∑ _x : BitString 2, (1 / 4 : ℝ) * signVal false|} = 4 := by
+      rw [Finset.filter_true_of_mem fun a _ => hall a, Finset.card_univ, hcard]
+    rw [hfilt, hcard] at hbd
+    norm_num at hbd
+
+/-- Concrete `encodeSample` / `encodeSampleStream` / `ReadOnceProgram.finalState` witness for
+`n = 1`, `m = 1` (`1 * (1 + 1) = 2` input bits). -/
+theorem witness_encodeSampleStream_one_bit :
+    let P : ReadOnceProgram (1 * (1 + 1)) (Bool × Bool) Bool :=
+      { start := (false, false)
+        step := fun i s bit =>
+          if i.val = 0 then (bit, s.2) else (s.1, if s.1 then bit else false)
+        accept := fun s => s.2 }
+    let guess : Bool × Bool → BitString 1 := fun s _ => s.2
+    encodeSample (n := 1) (fun _ => true) true 0 = true ∧
+    encodeSample (n := 1) (fun _ => true) true 1 = true ∧
+    guess (P.finalState (encodeSampleStream (fun a x => a ⬝ᵥ x)
+      (fun _ => true) (fun _ _ => true))) 0 = true := by
+  refine ⟨by decide, by decide, by decide⟩
+
+/-- Concrete non-vacuous regime witness for `learningSuccProb_le_of_isSecondMomentExtractor`:
+`n = 100`, `c = 3 / 5` (`ℓ_def = 60 ≥ 36`, `r_exp = 20 ≥ 16`, `ρ = 10`), `m = 1`, `S = Unit`. -/
+theorem witness_secondMoment_regime_n100 :
+    let P : ReadOnceProgram 1 Unit (BitString 100 × Bool) :=
+      { start := ()
+        step := fun _ _ _ => ()
+        accept := fun _ => false }
+    let guess : Unit → BitString 100 := fun _ _ => false
+    learningSuccProb P guess (fun a x => a ⬝ᵥ x) ≤
+      (3 / 4 : ℝ) * (2 : ℝ) ^ (-((10 : ℝ) / 3)) +
+        (2 : ℝ) ^ (5 : ℝ) / Real.sqrt (Fintype.card (BitString 100)) := by
+  intro P guess
+  have hExt := isSecondMomentExtractor_dotProduct 100 (3 / 5)
+  have hmin : min ((3 / 5 : ℝ) * (100 : ℕ) / 4) ((1 - (3 / 5 : ℝ)) * (100 : ℕ) / 2 / 2) = 10 := by
+    norm_num
+  have hm : ((1 : ℕ) : ℝ) ≤
+      (2 : ℝ) ^ (min ((3 / 5 : ℝ) * (100 : ℕ) / 4)
+        ((1 - (3 / 5 : ℝ)) * (100 : ℕ) / 2 / 2) / 3) := by
+    rw [hmin]
+    simpa only [Nat.cast_one] using Real.one_le_rpow (by norm_num : (1 : ℝ) ≤ 2) (by norm_num)
+  have hS : (Fintype.card Unit : ℝ) ≤
+      (2 : ℝ) ^ (min ((3 / 5 : ℝ) * (100 : ℕ) / 4)
+        ((1 - (3 / 5 : ℝ)) * (100 : ℕ) / 2 / 2) * ((3 / 5 : ℝ) * (100 : ℕ)) / 12) := by
+    rw [hmin, Fintype.card_unit]
+    simpa only [Nat.cast_one] using Real.one_le_rpow (by norm_num : (1 : ℝ) ≤ 2) (by norm_num)
+  have hbd := learningSuccProb_le_of_isSecondMomentExtractor hExt (by norm_num) (by norm_num)
+    P guess hm hS
+  rw [hmin] at hbd
+  simpa only [show (3 / 5 : ℝ) * (100 : ℕ) / 12 = 5 by norm_num] using hbd
+
+/-- Concrete `n = 20`, `m = 1`, `S = Unit` instance exercising
+`parityLearning_memory_sample_lower_bound` (both disjuncts fail, yielding
+`learningSuccProb ≤ 2 ^ (-20 / 40)`). -/
+theorem witness_parityLearning_n20 :
+    let P : ReadOnceProgram 1 Unit (BitString 20 × Bool) :=
+      { start := ()
+        step := fun _ _ _ => ()
+        accept := fun _ => false }
+    let guess : Unit → BitString 20 := fun _ _ => false
+    learningSuccProb P guess (fun a x => a ⬝ᵥ x) ≤ (2 : ℝ) ^ (-((20 : ℕ) : ℝ) / 40) := by
+  intro P guess
+  by_contra hlt
+  push Not at hlt
+  exact not_unit_memory_or_one_sample (by norm_num : 1 ≤ 20)
+    (parityLearning_memory_sample_lower_bound (by norm_num : 20 ≤ 20) P guess hlt)
+
+/-- Concrete `n = 20` and `n = 100` (`m = 1`, `S = Unit`) bit-by-bit instances exercising
+`readOnceProgram_parityLearning_lower_bound` across both branches of its proof. -/
+theorem witness_readOnceProgram_parityLearning_n20_n100 :
+    let P20 : ReadOnceProgram (1 * (20 + 1)) Unit Bool :=
+      { start := ()
+        step := fun _ _ _ => ()
+        accept := fun _ => false }
+    let g20 : Unit → BitString 20 := fun _ _ => false
+    let P100 : ReadOnceProgram (1 * (100 + 1)) Unit Bool :=
+      { start := ()
+        step := fun _ _ _ => ()
+        accept := fun _ => false }
+    let g100 : Unit → BitString 100 := fun _ _ => false
+    ((#{p : BitString 20 × (Fin 1 → BitString 20) |
+        g20 (P20.finalState (encodeSampleStream (fun a x => a ⬝ᵥ x) p.1 p.2)) = p.1} : ℝ) /
+      (Fintype.card (BitString 20 × (Fin 1 → BitString 20)) : ℝ) ≤
+        (2 : ℝ) ^ (-((20 : ℕ) : ℝ) / 40)) ∧
+    ((#{p : BitString 100 × (Fin 1 → BitString 100) |
+        g100 (P100.finalState (encodeSampleStream (fun a x => a ⬝ᵥ x) p.1 p.2)) = p.1} : ℝ) /
+      (Fintype.card (BitString 100 × (Fin 1 → BitString 100)) : ℝ) ≤
+        (2 : ℝ) ^ (-((100 : ℕ) : ℝ) / 40)) := by
+  intro P20 g20 P100 g100
+  constructor
+  · by_contra hlt
+    push Not at hlt
+    exact not_unit_memory_or_one_sample (by norm_num : 1 ≤ 20)
+      (readOnceProgram_parityLearning_lower_bound (by norm_num : 20 ≤ 20) P20 g20 hlt)
+  · by_contra hlt
+    push Not at hlt
+    exact not_unit_memory_or_one_sample (by norm_num : 1 ≤ 100)
+      (readOnceProgram_parityLearning_lower_bound (by norm_num : 20 ≤ 100) P100 g100 hlt)
+
+end CslibFrontierTests.Computability.BranchingProgram.ExtractorLearningLowerBound
