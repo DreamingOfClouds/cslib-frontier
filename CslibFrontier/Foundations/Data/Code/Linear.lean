@@ -13,6 +13,7 @@ public import Mathlib.Analysis.SpecialFunctions.Log.Base
 public import Mathlib.LinearAlgebra.Dimension.Finrank
 public import Mathlib.LinearAlgebra.Pi
 import CslibFrontier.Foundations.Analysis.SpecialFunctions.Logb
+import CslibFrontier.Foundations.Data.Hamming
 import Mathlib.Data.Fintype.BigOperators
 import Mathlib.FieldTheory.Finiteness
 import Mathlib.LinearAlgebra.Dimension.Constructions
@@ -95,21 +96,7 @@ end Distance
 
 section PlotkinSum
 
-variable {ι κ M : Type*} [Fintype ι] [Fintype κ] [DecidableEq M]
-
-/-- The distance between two words on `ι ⊕ κ` is the sum of the distances between their halves. -/
-private theorem hammingDist_sumElim (a a' : ι → M) (b b' : κ → M) :
-    hammingDist (Sum.elim a b) (Sum.elim a' b') = hammingDist a a' + hammingDist b b' := by
-  simp only [hammingDist, Finset.card_filter, Fintype.sum_sum_type, Sum.elim_inl, Sum.elim_inr]
-  rfl
-
-variable [AddCommGroup M]
-
-/-- Translating two words by the same word keeps their distance. -/
-private theorem hammingDist_add_add_left (a x y : ι → M) :
-    hammingDist (a + x) (a + y) = hammingDist x y := by
-  rw [hammingDist_eq_hammingNorm, hammingDist_eq_hammingNorm, neg_add, add_add_add_comm,
-    neg_add_cancel, zero_add]
+variable {ι M : Type*} [Fintype ι] [DecidableEq M] [AddCommGroup M]
 
 /-- **Plotkin's `(u | u + v)` construction.** Putting each word `u` of a code `C₁` beside `u + v`
 for each word `v` of a code `C₂` gives a code on `ι ⊕ ι` of minimum distance
@@ -126,7 +113,8 @@ theorem minDist_image2_sumElim_add {C₁ C₂ : Set (ι → M)} (h₁ : C₁.Non
     · obtain ⟨u, hu, u', hu', huu', hd⟩ := exists_hammingDist_eq_minDist h
       refine (minDist_le_hammingDist (Set.mem_image2_of_mem hu hv) (Set.mem_image2_of_mem hu' hv)
         fun h => huu' (by simpa using congrArg (fun w => w ∘ Sum.inl) h)).trans_eq ?_
-      rw [hammingDist_sumElim, add_comm u, add_comm u', hammingDist_add_add_left, ← hd]
+      simp only [hammingDist_sum_type, Sum.elim_inl, Sum.elim_inr]
+      rw [add_comm u, add_comm u', hammingDist_add_left, ← hd]
       push_cast
       ring
     · rw [minDist_eq_top_iff.2 (Set.not_nontrivial_iff.1 h)]
@@ -136,23 +124,24 @@ theorem minDist_image2_sumElim_add {C₁ C₂ : Set (ι → M)} (h₁ : C₁.Non
     · obtain ⟨v, hv, v', hv', hvv', hd⟩ := exists_hammingDist_eq_minDist h
       refine (minDist_le_hammingDist (Set.mem_image2_of_mem hu hv) (Set.mem_image2_of_mem hu hv')
         fun h => hvv' (by simpa using congrArg (fun w => w ∘ Sum.inr) h)).trans_eq ?_
-      rw [hammingDist_sumElim, hammingDist_self, zero_add, hammingDist_add_add_left, hd]
+      simp only [hammingDist_sum_type, Sum.elim_inl, Sum.elim_inr]
+      rw [hammingDist_self, zero_add, hammingDist_add_left, hd]
     · rw [minDist_eq_top_iff.2 (Set.not_nontrivial_iff.1 h)]
       exact le_top
   · rintro _ ⟨u, hu, v, hv, rfl⟩ _ ⟨u', hu', v', hv', rfl⟩ hne
-    rw [hammingDist_sumElim]
+    simp only [hammingDist_sum_type, Sum.elim_inl, Sum.elim_inr]
     by_cases hvv : v = v'
     · subst hvv
       have huu : u ≠ u' := by rintro rfl; exact hne rfl
-      rw [add_comm u, add_comm u', hammingDist_add_add_left]
+      rw [add_comm u, add_comm u', hammingDist_add_left]
       have := minDist_le_hammingDist hu hu' huu
       push_cast
       exact (min_le_left _ _).trans (two_mul (minDist C₁) ▸ add_le_add this this)
     · refine (min_le_right _ _).trans ((minDist_le_hammingDist hv hv' hvv).trans ?_)
       have h3 : hammingDist (u' + v') (u + v') = hammingDist u u' := by
-        rw [add_comm u', add_comm u, hammingDist_add_add_left, hammingDist_comm]
+        rw [add_comm u', add_comm u, hammingDist_add_left, hammingDist_comm]
       have := hammingDist_triangle (u + v) (u' + v') (u + v')
-      rw [hammingDist_add_add_left, h3] at this
+      rw [hammingDist_add_left, h3] at this
       exact_mod_cast this.trans_eq (add_comm _ _)
 
 end PlotkinSum

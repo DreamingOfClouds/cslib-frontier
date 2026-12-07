@@ -17,6 +17,7 @@ import CslibFrontier.Foundations.Combinatorics.Expander.BipartiteTanner
 import CslibFrontier.Foundations.Combinatorics.Expander.Power
 import CslibFrontier.Foundations.Data.Code.HammingBound
 import CslibFrontier.Foundations.Data.Code.Varshamov
+import CslibFrontier.Foundations.Data.Hamming
 import CslibFrontier.Tactic.LinarithCast
 import Mathlib.Analysis.SpecificLimits.Basic
 import Mathlib.Data.Nat.Choose.Sum
@@ -102,11 +103,6 @@ private theorem hammingNorm_comp_equiv {ι ι' α : Type*} [Fintype ι] [Fintype
       Equiv.apply_symm_apply] at hj ⊢
     exact hj
 
-private theorem hammingNorm_sum {ι₁ ι₂ α : Type*} [Fintype ι₁] [Fintype ι₂]
-    [Zero α] [DecidableEq α] (v : ι₁ ⊕ ι₂ → α) :
-    hammingNorm v = hammingNorm (fun i => v (.inl i)) + hammingNorm (fun j => v (.inr j)) := by
-  simp only [hammingNorm, Finset.card_filter, Fintype.sum_sum_type]
-
 private theorem zmod2_add_eq_zero_iff (a b : ZMod 2) : a + b = 0 ↔ a = b := by
   revert a b
   decide
@@ -189,7 +185,7 @@ theorem hammingNorm_hgpHX_row (H₁ : Matrix (Fin r₁) (Fin n₁) (ZMod 2))
     (H₂ : Matrix (Fin r₂) (Fin n₂) (ZMod 2)) (i₁ : Fin r₁) (j₂' : Fin n₂) :
     hammingNorm (hgpHX H₁ H₂ (i₁, j₂')) =
       hammingNorm (H₁ i₁) + hammingNorm (fun i₂ => H₂ i₂ j₂') := by
-  rw [hammingNorm_sum]
+  rw [hammingNorm_sum_type]
   congr 1
   · simp_rw [hammingNorm, Finset.card_filter]
     simp only [hgpHX, Matrix.of_apply, Fintype.sum_prod_type]
@@ -226,7 +222,7 @@ theorem hammingNorm_hgpHZ_row (H₁ : Matrix (Fin r₁) (Fin n₁) (ZMod 2))
     (H₂ : Matrix (Fin r₂) (Fin n₂) (ZMod 2)) (j₁' : Fin n₁) (i₂ : Fin r₂) :
     hammingNorm (hgpHZ H₁ H₂ (j₁', i₂)) =
       hammingNorm (H₂ i₂) + hammingNorm (fun i₁ => H₁ i₁ j₁') := by
-  rw [hammingNorm_sum]
+  rw [hammingNorm_sum_type]
   congr 1
   · simp_rw [hammingNorm, Finset.card_filter]
     simp only [hgpHZ, Matrix.of_apply, Fintype.sum_prod_type]
@@ -1930,7 +1926,7 @@ private theorem hammingNorm_checkMatrix_col_le {L R D ιL ιR : Type*}
     (p : L × D) :
     hammingNorm (fun r => BipartiteTanner.checkMatrix B HL HR r p) ≤
       Fintype.card ιL + Fintype.card ιR := by
-  rw [hammingNorm_sum]
+  rw [hammingNorm_sum_type]
   refine Nat.add_le_add ?_ ?_
   · rw [hammingNorm]
     refine (Finset.card_le_card_of_injOn (t := (Finset.univ : Finset ιL)) Prod.snd
