@@ -299,3 +299,35 @@ PR.
 The bump PR's description lists each labelled PR with what was done or the issue that tracks it,
 or says that the query found none. Its reviewers rerun the query and check that list against the
 diff.
+
+### Landing a pin bump
+
+A pin bump invalidates every build cache. Landed like any other PR it is built cold at least
+twice, by its PR check and by its merge group, and each catch-up push restarts the first while
+`main` keeps moving under it. Land it in one sitting instead:
+
+1. **Review as usual.** The bump needs a non-author `**APPROVE**` at its head
+   ([review cycle](review.md#review-cycle)). Nothing below replaces review.
+2. **Freeze the queue** when the head is approved and ready:
+   `python3 scripts/queue_freeze.py start <PR> --owner <id> --until <time> --reason "<text>"`
+   ([Queue freeze](review.md#queue-freeze)). From then on the bump does not chase `main`.
+3. **Land it** by one of two routes.
+   - *Through the queue.* `python3 scripts/queue_pr.py <PR> <head> --jump` puts it ahead of the
+     entries already queued. This needs the PR's hosted check to pass first.
+   - *From a local build,* when a maintainer asks for it. The maintainer posts
+     `LAND-DIRECT head=<40-hex sha> by=<id> reason=<text>` on the PR from an account with the
+     admin or maintain role. `python3 scripts/land_bump.py <PR> <head>` then waits for the queue
+     to empty, builds the squash of that head onto current `main` in its own worktree and runs
+     `scripts/check.sh` there; with `--merge` it merges directly and records on the PR what it
+     built. This is the one standing exception to
+     [every merge goes through the queue](review.md#approve-and-queue): the request names the
+     head, the script refuses without the approval, the request and the freeze, and it rebuilds
+     if `main` moved. Only an account that GitHub lets bypass the rules of `main` can complete
+     it. Do not call a merge endpoint by hand instead.
+4. **Other PRs repair afterwards.** A PR that breaks under the new pins is fixed by its author
+   after the bump lands, by merging `main`. During the freeze, admit only a fix that the bump's
+   own build needs on `main` first (`queue_freeze.py admit`), preferably one that builds under
+   both pins.
+5. **After landing,** the freeze ends with the merged PR. `main` builds the first cache on the new
+   pins and CI holds other Lean builds until it is saved; a tender queues held heads with
+   [`queue_status.py cache-ready`](../manual/workflows/agent-operations.md#queue-approved-work-and-keep-its-approval).
