@@ -120,10 +120,17 @@ step_writer() {
   gcloud iam service-accounts describe "$WRITER" --project="$PROJECT" >/dev/null 2>&1 ||
     gc iam service-accounts create "$WRITER_ID" --project="$PROJECT" \
       --display-name="$WRITER_NAME"
-  # Create and read, but no delete, so existing objects cannot be overwritten.
+  # Create and read, but no delete, so existing objects cannot be overwritten. A service account
+  # created a moment ago can be unknown to Cloud Storage for a while ("does not exist").
+  local role attempt
   for role in roles/storage.objectCreator roles/storage.objectViewer; do
-    gc storage buckets add-iam-policy-binding "gs://$BUCKET" \
-      --member="serviceAccount:$WRITER" --role="$role"
+    for attempt in 1 2 3 4 5 6; do
+      gc storage buckets add-iam-policy-binding "gs://$BUCKET" \
+        --member="serviceAccount:$WRITER" --role="$role" >/dev/null && break
+      [ "$attempt" -lt 6 ] || return 1
+      echo "Service account not yet visible; retrying in 30 s" >&2
+      sleep 30
+    done
   done
   gc iam service-accounts add-iam-policy-binding "$WRITER" --project="$PROJECT" \
     --role=roles/iam.workloadIdentityUser \
