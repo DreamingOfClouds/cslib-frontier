@@ -15,7 +15,7 @@ public import Cslib.Foundations.Semantics.LTS.Basic
 
 This slice fetches little-endian instruction bytes and executes ADDI, ADD, SUB, XOR, AND,
 BEQ, JAL, and JALR on 64-bit registers and addresses. `registerLTS` labels each successful
-architectural step with its instruction word, old PC, and next PC. `Select.lean` consumes it to prove
+architectural step with its instruction word, old PC, and next PC. `Select.lean` proves
 conditional selection for arbitrary input words and independence of the retirement trace.
 
 Instruction memory is immutable. Compressed instructions are absent, so instruction
@@ -26,7 +26,7 @@ An architectural step carries no claim about clock cycles or physical latency.
 
 ## Main definitions
 
-* `State`, `InstructionMemory`, `fetch32`: committed registers, PC, and byte-addressed fetch.
+* `State`, `ByteMemory`, `fetch32`: committed registers, PC, and byte-addressed fetch.
 * `RegisterInstruction`, `decodeRegister`, `executeRegister`: the supported instruction slice.
 * `registerStep`, `registerLTS`: executable steps and their labelled transition system.
 
@@ -35,7 +35,8 @@ An architectural step carries no claim about clock cycles or physical latency.
 The field encodings and register expressions follow the pinned Sail RISC-V source
 [SailRISCV2026]. At revision `06ee55efcf91e21cd74b0ee48f22d85bb35f037b`,
 `model/extensions/I/base_insts.sail` lines 143–168 give ADDI; lines 225–252 give the
-register-register instructions; lines 89–94 give JALR's fields. `jalr_seq.sail` lines 11–27
+register-register instructions; lines 71–83 give JAL, lines 100–129 give conditional
+branches, and lines 89–94 give JALR's fields. `jalr_seq.sail` lines 11–27
 read the old source, clear target bit zero, and write the link only after a successful jump.
 `base_insts.sail` lines 49–67 impose four-byte alignment when compressed instructions are
 absent. The source's extension hooks, privilege, and trap state are outside this slice.
@@ -49,7 +50,7 @@ namespace Cslib.RISCV.RV64I
 
 /-- Byte-addressed memory, with an explicit absence for each unmapped byte.
 The register slice uses this map as immutable instruction memory. -/
-abbrev InstructionMemory := BitVec 64 → Option (BitVec 8)
+abbrev ByteMemory := BitVec 64 → Option (BitVec 8)
 
 /-- Architecturally committed PC and the backing integer register file. -/
 structure State where
@@ -69,7 +70,7 @@ structure State where
       if register = dst && register != 0 then value else state.regs register }
 
 /-- Fetch four mapped bytes in little-endian order at a four-byte-aligned address. -/
-@[expose] def fetch32 (memory : InstructionMemory) (pc : BitVec 64) : Option (BitVec 32) := do
+@[expose] def fetch32 (memory : ByteMemory) (pc : BitVec 64) : Option (BitVec 32) := do
   guard (pc.toNat % 4 = 0)
   let byte0 ← memory pc
   let byte1 ← memory (pc + 1)
@@ -176,14 +177,14 @@ structure Retired where
   observation : Retirement
 
 /-- Fetch at the current PC, decode the fetched word, and execute its register effect. -/
-@[expose] def registerStep (memory : InstructionMemory) (state : State) : Option Retired := do
+@[expose] def registerStep (memory : ByteMemory) (state : State) : Option Retired := do
   let word ← fetch32 memory state.pc
   let instruction ← decodeRegister word
   let next ← executeRegister state instruction
   return ⟨next, ⟨state.pc, word, next.pc⟩⟩
 
 /-- Successful register-slice execution, labelled by actual retirement observations. -/
-@[expose] def registerLTS (memory : InstructionMemory) : LTS State Retirement :=
+@[expose] def registerLTS (memory : ByteMemory) : LTS State Retirement :=
   ⟨fun start observation finish => registerStep memory start = some ⟨finish, observation⟩⟩
 
 end Cslib.RISCV.RV64I

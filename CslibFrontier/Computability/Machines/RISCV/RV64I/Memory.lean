@@ -36,7 +36,7 @@ therefore are not a timing-leakage observer.
 
 The LD/SD field layouts and full-width data effects follow [SailRISCV2026], revision
 `06ee55efcf91e21cd74b0ee48f22d85bb35f037b`, `model/extensions/I/base_insts.sail`,
-lines 274–348. The model's `vmem_read`/`vmem_write` calls include virtual-memory and
+lines 274–331. The model's `vmem_read`/`vmem_write` calls include virtual-memory and
 platform behavior outside this aligned, mapped-byte environment. Generated Sail
 correspondence remains in #11884; this module does not assert it.
 -/
@@ -47,7 +47,7 @@ namespace Cslib.RISCV.RV64I
 
 /-- Read eight little-endian bytes, using modular byte addresses and failing on an absent byte.
 Alignment is checked by instruction execution, not by this byte-level operation. -/
-@[expose] def read64 (memory : InstructionMemory) (address : BitVec 64) : Option (BitVec 64) := do
+@[expose] def read64 (memory : ByteMemory) (address : BitVec 64) : Option (BitVec 64) := do
   let b0 ← memory address
   let b1 ← memory (address + 1)
   let b2 ← memory (address + 2)
@@ -60,23 +60,23 @@ Alignment is checked by instruction execution, not by this byte-level operation.
 
 /-- Replace eight consecutive bytes by a word's little-endian representation.
 Addresses are modular; instruction execution checks alignment and permission first. -/
-@[expose] def write64 (memory : InstructionMemory) (address value : BitVec 64) :
-    InstructionMemory := fun position =>
+@[expose] def write64 (memory : ByteMemory) (address value : BitVec 64) :
+    ByteMemory := fun position =>
   if (position - address).toNat < 8 then
     some (value.extractLsb' (8 * (position - address).toNat) 8)
   else memory position
 
 /-- A doubleword write preserves every byte outside its eight modular addresses. -/
-theorem write64_frame (memory : InstructionMemory) (address value position : BitVec 64)
+theorem write64_frame (memory : ByteMemory) (address value position : BitVec 64)
     (outside : 8 ≤ (position - address).toNat) :
     write64 memory address value position = memory position := by
-  simp [write64, Nat.not_lt.mpr outside]
+  simp only [write64, ite_eq_right (Nat.not_lt.mpr outside)]
 
 /-- Reading back a doubleword recovers exactly the stored word, including modular addresses. -/
-theorem read64_write64 (memory : InstructionMemory) (address value : BitVec 64) :
+theorem read64_write64 (memory : ByteMemory) (address value : BitVec 64) :
     read64 (write64 memory address value) address = some value := by
-  simp only [read64, write64, BitVec.add_sub_cancel_left, BitVec.sub_self]
-  simp only [BitVec.toNat_ofNat, Nat.reduceMod, Nat.reduceLT, if_true,
+  simp only [read64, write64, BitVec.add_comm address, BitVec.add_sub_cancel, BitVec.sub_self]
+  simp only [BitVec.reduceToNat, Nat.reduceLT, ite_true,
     Nat.reduceMul, bind, pure, Option.bind]
   congr 1
   repeat rw [BitVec.extractLsb'_append_extractLsb'_eq_extractLsb' (by decide)]
@@ -113,7 +113,7 @@ structure MemoryState where
   /-- The shared RV64I register/PC state. -/
   registers : State
   /-- Every byte available for instruction fetch or data reads. -/
-  memory : InstructionMemory
+  memory : ByteMemory
 
 /-- Register/control instructions together with full-width loads and stores. -/
 inductive MemoryInstruction where
@@ -152,12 +152,13 @@ Writable permissions are fixed throughout a run and do not grant access to unmap
 @[expose] def executeMemory (writable : BitVec 64 → Bool) (state : MemoryState) :
     MemoryInstruction → Except MemoryFault MemoryEffect
   | .register instruction => do
-    let next ← (executeRegister state.registers instruction).toExcept .instructionTargetMisaligned
+    let some next := executeRegister state.registers instruction
+      | throw .instructionTargetMisaligned
     return ⟨{ state with registers := next }, none⟩
   | .ld dst base immediate => do
     let address := state.registers.read base + immediate.signExtend 64
     if address.toNat % 8 != 0 then throw .loadMisaligned
-    let value ← (read64 state.memory address).toExcept .loadAccess
+    let some value := read64 state.memory address | throw .loadAccess
     return ⟨{ state with
       registers := state.registers.write dst value (state.registers.pc + 4) },
       some (.load64 address value)⟩
@@ -189,8 +190,8 @@ structure MemoryRetired where
 /-- Fetch and execute using the same memory map, returning an explicit local stop reason. -/
 @[expose] def memoryStep (writable : BitVec 64 → Bool) (state : MemoryState) :
     Except MemoryFault MemoryRetired := do
-  let word ← (fetch32 state.memory state.registers.pc).toExcept .instructionFetch
-  let instruction ← (decodeMemory word).toExcept .unsupportedInstruction
+  let some word := fetch32 state.memory state.registers.pc | throw .instructionFetch
+  let some instruction := decodeMemory word | throw .unsupportedInstruction
   let effect ← executeMemory writable state instruction
   return ⟨effect.state,
     ⟨⟨state.registers.pc, word, effect.state.registers.pc⟩, effect.access⟩⟩
@@ -198,5 +199,61 @@ structure MemoryRetired where
 /-- Successful byte-memory execution, labelled by the instruction and data effects. -/
 @[expose] def memoryLTS (writable : BitVec 64 → Bool) : LTS MemoryState MemoryRetirement :=
   ⟨fun start observation finish => memoryStep writable start = .ok ⟨finish, observation⟩⟩
+
+/-- A successful register-slice step lifts to the shared byte-memory semantics without
+changing any byte or adding a data access. -/
+theorem memoryStep_of_registerStep (writable : BitVec 64 → Bool)
+    {memory : ByteMemory} {start finish : State} {observation : Retirement}
+    (step : registerStep memory start = some ⟨finish, observation⟩) :
+    memoryStep writable ⟨start, memory⟩ =
+      .ok ⟨⟨finish, memory⟩, ⟨observation, none⟩⟩ := by
+  simp only [registerStep, bind, Option.bind_eq_some_iff, pure, Option.some.injEq] at step
+  obtain ⟨word, fetched, instruction, decoded, next, executed, equal⟩ := step
+  cases equal
+  simp [memoryStep, fetched, decodeMemory, decoded, executeMemory, executed,
+    pure, Except.pure, bind, Except.bind]
+
+/-- A successful store writes exactly its reported doubleword, after checking its alignment
+and every mapped, writable byte. Every other successful instruction preserves memory. -/
+theorem memoryStep_memory {writable : BitVec 64 → Bool} {start : MemoryState}
+    {retired : MemoryRetired} (step : memoryStep writable start = .ok retired) :
+    match retired.observation.access with
+    | some (.store64 address value) =>
+      retired.state.memory = write64 start.memory address value ∧ address.toNat % 8 = 0 ∧
+        ∀ i ∈ List.range 8, (start.memory (address + BitVec.ofNat 64 i)).isSome = true ∧
+          writable (address + BitVec.ofNat 64 i) = true
+    | _ => retired.state.memory = start.memory := by
+  unfold memoryStep at step
+  split at step
+  · split at step
+    · rename_i instruction decoded
+      cases instruction with
+      | register instruction =>
+        simp only [executeMemory] at step
+        split at step
+        · simp only [pure, Except.pure, bind, Except.bind, Except.ok.injEq] at step
+          subst retired
+          rfl
+        · contradiction
+      | ld dst base immediate =>
+        simp only [executeMemory] at step
+        split at step
+        · contradiction
+        · split at step
+          · simp only [pure, Except.pure, bind, Except.bind, Except.ok.injEq] at step
+            subst retired
+            rfl
+          · contradiction
+      | sd src base immediate =>
+        simp only [executeMemory] at step
+        split at step
+        · contradiction
+        · split at step
+          · contradiction
+          · simp only [pure, Except.pure, bind, Except.bind, Except.ok.injEq] at step
+            subst retired
+            simp_all
+    · contradiction
+  · contradiction
 
 end Cslib.RISCV.RV64I
