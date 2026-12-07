@@ -186,7 +186,8 @@ def prepare_tree(root: Path, tree: Path, owner: str, name: str, number: int, bas
         git("worktree", "add", "--quiet", "--detach", str(tree), base, cwd=root)
         (Path(git("rev-parse", "--absolute-git-dir", cwd=tree)) / MARKER).write_text(
             "created by scripts/land_bump.py\n")
-    result = subprocess.run(["git", "merge", "--no-commit", "--no-ff", "--quiet", sha], cwd=tree,
+    result = subprocess.run(["git", *IDENTITY, "merge", "--no-commit", "--no-ff", "--quiet", sha],
+                            cwd=tree,
                             capture_output=True, text=True)
     if result.returncode != 0:
         conflicts = git("diff", "--name-only", "--diff-filter=U", cwd=tree)
