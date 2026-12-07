@@ -77,12 +77,13 @@ example :
 
 /-! ### The binary Hamming code -/
 
-/-- The `[7, 4, 3]` binary Hamming code has `16` words and is perfect: every word of length `7` is
-within distance `1` of a codeword. -/
+/-- The `[7, 4, 3]` binary Hamming code has `16` words, minimum distance `3`, and is perfect: every
+word of length `7` is within distance `1` of a codeword. -/
 example :
     Nat.card (parityCheckCode (hammingCheckMatrix 7)) = 16 ∧
+      minDist (parityCheckCode (hammingCheckMatrix 7) : Set (Fin 7 → Bool)) = 3 ∧
       ∀ y : Fin 7 → Bool, ∃ x ∈ parityCheckCode (hammingCheckMatrix 7), hammingDist x y ≤ 1 :=
-  ⟨card_hammingParityCheckCode (m := 3) rfl,
+  ⟨card_hammingParityCheckCode (m := 3) rfl, minDist_hammingParityCheckCode (by norm_num),
     exists_hammingDist_le_one_hammingParityCheckCode (m := 3) rfl⟩
 
 /-! ### Reed–Solomon codes over `ZMod 5` -/

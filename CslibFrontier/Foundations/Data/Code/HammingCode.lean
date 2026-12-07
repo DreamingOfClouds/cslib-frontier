@@ -10,6 +10,7 @@ module
 public import CslibFrontier.Init
 public import CslibFrontier.Foundations.Data.BitString.Basic
 public import CslibFrontier.Foundations.Data.Code.ParityCheck
+import CslibFrontier.Foundations.Data.BitString.Binary
 import CslibFrontier.Foundations.Data.Code.HammingBound
 import Mathlib.Data.Finset.SymmDiff
 
@@ -23,11 +24,13 @@ of its syndrome cosets `syndrome H ⁻¹' {s}` have minimum distance at least `3
 
 Taking column `i : Fin n` to be the `⌈log₂ (n + 1)⌉`-bit binary numeral of `i + 1` gives the
 shortened binary Hamming parity-check matrix `hammingCheckMatrix n` (at `n = 2 ^ m - 1`, the
-classic `[2 ^ m - 1, 2 ^ m - 1 - m, 3]` Hamming code [MacWilliamsSloane1977, Chapter 1, §7]). At
-that length the code has `2 ^ (n - m)` words (`card_hammingParityCheckCode`) and is perfect: every
-word is within distance `1` of a codeword (`exists_hammingDist_le_one_hammingParityCheckCode`),
-because the `m` parity checks leave at least `2 ^ (n - m)` words and the Hamming bound at radius `1`
-allows at most `2 ^ n / (n + 1) = 2 ^ (n - m)`. For general `n`, its
+classic `[2 ^ m - 1, 2 ^ m - 1 - m, 3]` Hamming code [MacWilliamsSloane1977, Chapter 1, §7]). For
+`n ≥ 3` its minimum distance is exactly `3` (`minDist_hammingParityCheckCode`), since the numerals
+of `1`, `2` and `3` sum to zero. At length `n = 2 ^ m - 1` the code has `2 ^ (n - m)` words
+(`card_hammingParityCheckCode`) and is perfect: every word is within distance `1` of a codeword
+(`exists_hammingDist_le_one_hammingParityCheckCode`), because the `m` parity checks leave at least
+`2 ^ (n - m)` words and the Hamming bound at radius `1` allows at most
+`2 ^ n / (n + 1) = 2 ^ (n - m)`. For general `n`, its
 `2 ^ ⌈log₂ (n + 1)⌉ ≤ max 1 (2 * n)` syndrome fibers partition the Boolean cube `Fin n → Bool` into
 pairwise-disjoint codes of minimum distance at least `3`, formalizing Lemma 1 of
 [Sergeev2026UniqueDisjointness, §2, p. 3] (`exists_partition_minDist_three`). Transporting the
@@ -50,6 +53,8 @@ symmetric difference of size at least `3` (`three_le_card_symmDiff_of_finsetHamm
 * `Cslib.Code.three_le_minDist_hammingParityCheckCode`,
   `Cslib.Code.three_le_minDist_hammingSyndrome_preimage`: the shortened binary Hamming code and its
   syndrome fibers have minimum distance at least `3`.
+* `Cslib.Code.minDist_hammingParityCheckCode`: for `n ≥ 3`, the shortened binary Hamming code has
+  minimum distance exactly `3`.
 * `Cslib.Code.card_hammingParityCheckCode`: at length `n = 2 ^ m - 1`, the binary Hamming code
   has `2 ^ (n - m)` words.
 * `Cslib.Code.exists_hammingDist_le_one_hammingParityCheckCode`: at length `n = 2 ^ m - 1`, the
@@ -163,6 +168,38 @@ theorem three_le_minDist_hammingParityCheckCode (n : ℕ) :
   three_le_minDist_parityCheckCode_of_injective
     (hammingCheckMatrix_col_ne_zero n)
     (hammingCheckMatrix_col_injective n)
+
+/-- For `n ≥ 3` the shortened binary Hamming code has minimum distance exactly `3`: the first three
+columns of `hammingCheckMatrix n`, the numerals of `1`, `2` and `3`, sum to zero. -/
+theorem minDist_hammingParityCheckCode {n : ℕ} (hn : 3 ≤ n) :
+    minDist (parityCheckCode (hammingCheckMatrix n) : Set (Fin n → Bool)) = 3 := by
+  refine le_antisymm ?_ (three_le_minDist_hammingParityCheckCode n)
+  let w : Fin n → Bool := fun i => decide (i.val < 3)
+  have hsplit {M : Type} [AddCommMonoid M] (g : ℕ → M) (hg : ∀ i, 3 ≤ i → g i = 0) :
+      ∑ i : Fin n, g i = g 0 + g 1 + g 2 := by
+    rw [Fin.sum_univ_eq_sum_range g, ← sum_range_add_sum_Ico g hn,
+      sum_eq_zero fun i hi => hg i (mem_Ico.1 hi).1]
+    simp [sum_range_succ]
+  have hw : w ∈ parityCheckCode (hammingCheckMatrix n) := by
+    rw [mem_parityCheckCode]
+    funext k
+    have hcol (i : Fin n) : hammingCheckMatrix n k i = (i.val + 1).testBit k := by
+      simp [hammingCheckMatrix, BitString.indexBits]
+    simp only [Matrix.mulVec, dotProduct, hcol, w, Pi.zero_apply]
+    rw [hsplit (fun i => (i + 1).testBit k * decide (i < 3)) fun i hi => by
+      rw [decide_eq_false (by omega : ¬ i < 3)]; exact mul_zero _]
+    have h3 : (3 : ℕ) = 1 ^^^ 2 := rfl
+    simp only [zero_add, Nat.reduceAdd, h3, Nat.testBit_xor]
+    cases (1 : ℕ).testBit k <;> cases (2 : ℕ).testBit k <;> decide
+  have hw0 : w ≠ 0 := fun h => by simpa [w] using congrFun h ⟨0, by omega⟩
+  have hnorm : hammingNorm w = 3 := by
+    rw [hammingNorm, card_filter,
+      hsplit (fun i => if decide (i < 3) ≠ 0 then 1 else 0) fun i hi => by
+        rw [decide_eq_false (by omega : ¬ i < 3)]; rfl]
+    rfl
+  calc minDist (parityCheckCode (hammingCheckMatrix n) : Set (Fin n → Bool))
+      ≤ hammingDist w 0 := minDist_le_hammingDist hw (parityCheckCode _).zero_mem hw0
+    _ = 3 := by rw [hammingDist_zero_right, hnorm]; rfl
 
 /-- Every syndrome fiber of `hammingCheckMatrix n` has minimum distance at least `3`. -/
 theorem three_le_minDist_hammingSyndrome_preimage (n : ℕ)
