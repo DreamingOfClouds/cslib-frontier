@@ -11,6 +11,8 @@ public import CslibFrontier.Crypto.Protocols.SecretSharing.Shamir.Linear
 public import CslibFrontier.Init
 public import Mathlib.LinearAlgebra.Lagrange
 import CslibFrontier.Foundations.Data.Polynomial.InterpolationCoeff
+import CslibFrontier.Tactic.NatDegree
+import CslibFrontier.Tactic.UniformRelabel
 import Mathlib.Algebra.Polynomial.Degree.Lemmas
 
 /-!
@@ -331,20 +333,10 @@ private theorem lagrangeLift_symm [DecidableEq Party] {t : ℕ} {S : Finset Part
   let Qb : _root_.Polynomial F :=
     ∑ l ∈ S, _root_.Polynomial.C ((_root_.Lagrange.basis S α l).coeff b.val) * f l
   have hPb_deg : Pb.degree < S.card := _root_.Lagrange.degree_interpolate_lt _ hα
-  have hQb_deg : Qb.degree < S.card := by
-    refine (_root_.Polynomial.degree_sum_le S _).trans_lt
-      ((Finset.sup_lt_iff (WithBot.bot_lt_coe _)).mpr fun l hl => ?_)
-    rw [← _root_.Polynomial.smul_eq_C_mul]
-    refine (_root_.Polynomial.degree_smul_le _ _).trans_lt ?_
-    rw [hS]
-    exact _root_.Polynomial.degree_le_natDegree.trans_lt
-      (WithBot.coe_lt_coe.mpr (Nat.lt_succ_of_le (hdeg l hl)))
+  have hQb_deg : Qb.degree < S.card := by nat_degree
   have hagree : ∀ u ∈ S, Pb.eval (α u) = Qb.eval (α u) := by
     intro u hu
-    have hfu_deg : (f u).degree < S.card := by
-      rw [hS]
-      exact _root_.Polynomial.degree_le_natDegree.trans_lt
-        (WithBot.coe_lt_coe.mpr (Nat.lt_succ_of_le (hdeg u hu)))
+    have hfu_deg : (f u).degree < S.card := by nat_degree
     have hpoly : f u = _root_.Lagrange.interpolate S α (fun l => (f l).eval (α u)) := by
       rw [_root_.Lagrange.eq_interpolate hα hfu_deg]
       exact _root_.Lagrange.interpolate_eq_of_values_eq_on _ _ fun l hl => hcons u hu l hl
@@ -405,10 +397,7 @@ theorem existsUnique_of_pairwiseConsistent (t : ℕ) {H : Finset Party} {α : Pa
     intro i hi
     have hpdeg : (P.rowPoly (α i)).degree < S.card := by
       rw [hS]; exact P.degree_rowPoly_lt (α i)
-    have hfdeg : (f i).degree < S.card := by
-      rw [hS]
-      exact _root_.Polynomial.degree_le_natDegree.trans_lt
-        (WithBot.coe_lt_coe.mpr (Nat.lt_succ_of_le (hdeg i hi)))
+    have hfdeg : (f i).degree < S.card := by nat_degree
     rw [_root_.Lagrange.eq_interpolate hαS hpdeg, _root_.Lagrange.eq_interpolate hαS hfdeg]
     refine _root_.Lagrange.interpolate_eq_of_values_eq_on _ _ fun u hu => ?_
     rw [P.pairwise_consistent, hP_S u hu, hcons u (hSH hu) i hi]
@@ -416,10 +405,7 @@ theorem existsUnique_of_pairwiseConsistent (t : ℕ) {H : Finset Party} {α : Pa
   ext a b
   let Qa : _root_.Polynomial F :=
     ∑ i : Fin (t + 1), _root_.Polynomial.monomial i.val (Q.coeff i b)
-  have hQa_deg : Qa.natDegree < S.card := by
-    rw [hS, Nat.lt_succ_iff]
-    exact _root_.Polynomial.natDegree_sum_le_of_forall_le _ _ fun i _ =>
-      (_root_.Polynomial.natDegree_monomial_le _).trans (Nat.le_of_lt_succ i.isLt)
+  have hQa_deg : Qa.natDegree < S.card := by nat_degree
   have hQa_coeff : Q.coeff a b = Qa.coeff a.val := by
     simp only [Qa, _root_.Polynomial.finsetSum_coeff, _root_.Polynomial.coeff_monomial_apply,
       Fin.val_inj, Finset.sum_ite_eq', Finset.mem_univ, ↓reduceIte]
@@ -611,10 +597,7 @@ private theorem vanishUnivar_eval_mem {F Party : Type*} [Field F] [Fintype Party
 private theorem vanishUnivar_natDegree_le {F Party : Type*} [Field F] [Fintype Party]
     (params : Params F Party) (T : Finset Party) :
     (vanishUnivar params T).natDegree ≤ T.card := by
-  unfold vanishUnivar
-  refine (_root_.Polynomial.natDegree_smul_le _ _).trans ?_
-  refine (_root_.Polynomial.natDegree_prod_le _ _).trans ?_
-  simp
+  nat_degree [vanishUnivar]
 
 /-- Normalized symmetric degree-`(t, t)` bivariate polynomial vanishing on every row `i ∈ T`
 whenever `T.card ≤ params.threshold` while having constant-term secret `1`. -/
@@ -686,11 +669,8 @@ theorem uniformOfFintype_map_rowPoly_eq {F Party : Type*} [Field F] [Fintype F]
       conv_lhs => rw [hsec, ofSecret_add, heq]
     rw [hpoly, rowPoly_add]
     simp only [Δ, rowPoly_smul, rowPoly_vanishSym params hT i.property, smul_zero, add_zero]
-  have hcomp :
-      (fun r (i : T) => (ofSecret s₂ (r + rΔ)).rowPoly (params.point i)) =
-        (fun r (i : T) => (ofSecret s₂ r).rowPoly (params.point i)) ∘ Equiv.addRight rΔ := rfl
-  rw [← hshift, hcomp, ← PMF.map_comp,
-    Cslib.Probability.PMF.uniformOfFintype_map_equiv (Equiv.addRight rΔ)]
+  rw [← hshift]
+  relabel_uniform (Equiv.addRight rΔ)
 
 /-- Unconditioned marginal equivalence for `ofSecret` on unauthorized coalitions (building block
 toward #5684): for any `s : F` and `T` with `T.card ≤ params.threshold`, the sub-share polynomial
@@ -703,31 +683,12 @@ theorem uniformOfFintype_map_rowPoly_eq_unconditioned {F Party : Type*} [Field F
         (fun r (i : T) => (ofSecret s r).rowPoly (params.point i)) =
       (Cslib.Probability.PMF.uniformOfFintype (SymBivarPoly F params.threshold)).map
         (fun P (i : T) => P.rowPoly (params.point i)) := by
-  let view : SymBivarPoly F params.threshold → T → _root_.Polynomial F :=
-    fun P i => P.rowPoly (params.point i)
-  have hsymm : ∀ sr : F × SymBivarRandomness F params.threshold,
-      (equivProd F params.threshold).symm sr = ofSecret sr.fst sr.snd := fun _ => by
-    unfold equivProd; rfl
-  have heq :
-      (Cslib.Probability.PMF.uniformOfFintype (SymBivarPoly F params.threshold)).map view =
-        (Cslib.Probability.PMF.uniformOfFintype (F × SymBivarRandomness F params.threshold)).map
-          (fun sr => view (ofSecret sr.fst sr.snd)) := by
-    rw [← Cslib.Probability.PMF.uniformOfFintype_map_equiv (equivProd F params.threshold).symm,
-      PMF.map_comp]
-    simp only [Function.comp_def, hsymm]
-  rw [heq, ← Cslib.Probability.PMF.uniformOfFintype_prod, PMF.map_bind]
-  have hrow :
-      (fun s₀ : F =>
-        ((Cslib.Probability.PMF.uniformOfFintype (SymBivarRandomness F params.threshold)).map
-          fun r => (s₀, r)).map (fun sr => view (ofSecret sr.fst sr.snd))) =
-      fun _ : F =>
-        (Cslib.Probability.PMF.uniformOfFintype (SymBivarRandomness F params.threshold)).map
-          (fun r => view (ofSecret s r)) := by
-    funext s₀
-    rw [PMF.map_comp]
-    exact uniformOfFintype_map_rowPoly_eq params T hT s₀ s
-  rw [hrow]
-  exact (PMF.bind_const _ _).symm
+  trans (Cslib.Probability.PMF.uniformOfFintype F).bind fun s₀ =>
+      (Cslib.Probability.PMF.uniformOfFintype (SymBivarRandomness F params.threshold)).map
+        (fun r (i : T) => (ofSecret s₀ r).rowPoly (params.point i))
+  · drop_uniform ← with s₀
+    exact (uniformOfFintype_map_rowPoly_eq params T hT s₀ s).symm
+  · relabel_uniform (equivProd F params.threshold).symm
 
 end Privacy
 

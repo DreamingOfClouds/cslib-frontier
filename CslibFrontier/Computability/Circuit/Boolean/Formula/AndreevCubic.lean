@@ -11,16 +11,15 @@ public import CslibFrontier.Computability.Circuit.Boolean.Formula.Andreev
 public import Mathlib.Analysis.SpecialFunctions.Log.Base
 import CslibFrontier.Computability.Circuit.Boolean.Formula.Counting
 import CslibFrontier.Computability.Circuit.Boolean.Formula.HastadShrinkage
-import CslibFrontier.Foundations.Analysis.SpecialFunctions.ExpBounds
 import CslibFrontier.Foundations.Analysis.SpecialFunctions.Logb
 import CslibFrontier.Foundations.Analysis.SpecialFunctions.LogDivLogLog
 import CslibFrontier.Foundations.Analysis.SpecialFunctions.LogTwoPow
 import CslibFrontier.Foundations.Analysis.SpecificLimits.PolyLtPow
 import CslibFrontier.Foundations.Data.Nat.Asymptotics
+import CslibFrontier.Tactic.LinarithCast
 public import Mathlib.Analysis.SpecialFunctions.Pow.Real
 import Mathlib.Analysis.Complex.ExponentialBounds
 import Mathlib.Analysis.SpecialFunctions.Complex.LogBounds
-import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.Positivity
 import Mathlib.Tactic.Ring
 
@@ -53,43 +52,6 @@ namespace Cslib.Circuits.Boolean
 
 open Cslib.Circuits Cslib.Circuits.Formula.Hastad Cslib.BitString Finset Function Filter
 
-section ProbabilisticBlockHitting
-
-/-- The event that a random restriction fixes all variables of some parity block
-`andreevBlock b m j` has `R_p`-probability at most `b * (1 - p) ^ m`. -/
-private theorem rpProb_exists_andreevBlock_empty_le {p : ℝ} (hp0 : 0 ≤ p) (hp1 : p ≤ 1)
-    (b m : ℕ) :
-    rpProb p (Finset.univ.filter fun ρ : PartialAssignment (Fin (2 ^ b + b * m)) =>
-        ∃ j : Fin b, (ρ.free ∩ andreevBlock b m j) = ∅) ≤
-      (b : ℝ) * (1 - p) ^ m := by
-  let blockEv : Fin b → Finset (PartialAssignment (Fin (2 ^ b + b * m))) := fun j =>
-    Finset.univ.filter fun ρ => ∀ i ∈ andreevBlock b m j, ρ i ≠ none
-  have hsub :
-      (Finset.univ.filter fun ρ : PartialAssignment (Fin (2 ^ b + b * m)) =>
-          ∃ j : Fin b, (ρ.free ∩ andreevBlock b m j) = ∅) ⊆
-        Finset.univ.biUnion blockEv := by
-    intro ρ hρ
-    simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hρ
-    rcases hρ with ⟨j, hj⟩
-    refine Finset.mem_biUnion.mpr ⟨j, Finset.mem_univ j, ?_⟩
-    simp only [blockEv, Finset.mem_filter, Finset.mem_univ, true_and]
-    intro i hi hnone
-    have hmem : i ∈ ρ.free ∩ andreevBlock b m j :=
-      Finset.mem_inter.mpr ⟨PartialAssignment.mem_free.mpr hnone, hi⟩
-    rw [hj] at hmem
-    exact Finset.notMem_empty i hmem
-  calc
-    rpProb p (Finset.univ.filter fun ρ : PartialAssignment (Fin (2 ^ b + b * m)) =>
-        ∃ j : Fin b, (ρ.free ∩ andreevBlock b m j) = ∅)
-        ≤ rpProb p (Finset.univ.biUnion blockEv) := rpProb_mono hp0 hp1 hsub
-    _ ≤ ∑ j : Fin b, rpProb p (blockEv j) := rpProb_biUnion_le hp0 hp1 Finset.univ blockEv
-    _ = ∑ _j : Fin b, (1 - p) ^ m := by
-          refine Finset.sum_congr rfl fun j _ => ?_
-          rw [rpProb_block_empty_eq p (andreevBlock b m j), card_andreevBlock]
-    _ = (b : ℝ) * (1 - p) ^ m := by simp
-
-end ProbabilisticBlockHitting
-
 section BridgeToAndreev
 
 /-- If `rpProb p (badBlocks b m) ≤ 1 / 2`, then the expected formula size of the fixed-table
@@ -106,7 +68,7 @@ private theorem half_formulaSize_le_rpExpect_andreevFixTable {p : ℝ}
     ∃ j : Fin b, (ρ.free ∩ andreevBlock b m j) = ∅
   let good := badᶜ
   have hsum1 : rpProb p good + rpProb p bad = 1 :=
-    (Finset.sum_compl_add_sum bad (rpWeight p)).trans (sum_rpWeight_eq_one p)
+    (Finset.sum_compl_add_sum bad (rpWeight p)).trans (sum_rpWeight p)
   have hgood_prob : (1 / 2 : ℝ) ≤ rpProb p good := by linarith
   have hgood_lb : ∀ ρ ∈ good,
       (formulaSize h : ℝ) ≤
@@ -191,37 +153,21 @@ private theorem andreev_block_size_bounds {b : ℕ} (hb : 1 ≤ b)
     exact Nat.div_pos h1 (by omega)
   have hm_ge : (2 ^ b : ℝ) / (2 * (b : ℝ)) ≤ (m : ℝ) := by
     have hdiv : 2 ^ b < b * (m + 1) := Nat.lt_mul_div_succ (2 ^ b) (by omega)
-    have hdiv_r : (2 ^ b : ℝ) < (b : ℝ) * ((m : ℝ) + 1) := by exact_mod_cast hdiv
     have hb_pos : (0 : ℝ) < (b : ℝ) := by positivity
     have h1_le : (1 : ℝ) ≤ (2 ^ b : ℝ) / (2 * (b : ℝ)) := by
       rw [le_div_iff₀ (by positivity), one_mul]
       exact_mod_cast (by nlinarith : 2 * b ≤ 2 ^ b)
     have hdiv_m : (2 ^ b : ℝ) / (b : ℝ) - 1 < (m : ℝ) := by
       rw [div_sub_one hb_pos.ne', div_lt_iff₀ hb_pos]
-      nlinarith
+      cast_nlinarith
     have hhalf : (2 ^ b : ℝ) / (b : ℝ) - (2 ^ b : ℝ) / (2 * (b : ℝ)) =
         (2 ^ b : ℝ) / (2 * (b : ℝ)) := by ring
     linarith [h1_le, hhalf, hdiv_m]
   have hm_le : (m : ℝ) ≤ (2 ^ b : ℝ) / (b : ℝ) := by
     have hmul : b * m ≤ 2 ^ b := Nat.mul_div_le (2 ^ b) b
-    have hmul_r : (b : ℝ) * (m : ℝ) ≤ (2 ^ b : ℝ) := by exact_mod_cast hmul
     rw [le_div_iff₀ (by positivity)]
-    linarith
+    cast_linarith
   exact ⟨hm_pos_nat, hm_ge, hm_le⟩
-
-private theorem rpProb_andreevBlock_empty_at_log {b m : ℕ} (hb : 0 < b) (hm : 0 < m)
-    {p : ℝ} (hp : p = Real.log (2 * (b : ℝ)) / (m : ℝ))
-    (hp0 : 0 ≤ p) (hp1 : p ≤ 1) :
-    rpProb p (Finset.univ.filter fun ρ : PartialAssignment (Fin (2 ^ b + b * m)) =>
-      ∃ j : Fin b, (ρ.free ∩ andreevBlock b m j) = ∅) ≤ 1 / 2 := by
-  have h1 := rpProb_exists_andreevBlock_empty_le hp0 hp1 b m
-  have hmLog : Real.log (2 * (b : ℝ)) = (m : ℝ) * p := by
-    rw [hp]
-    field_simp
-  refine h1.trans ((mul_le_mul_of_nonneg_left (Real.one_sub_pow_le_exp hp1 hmLog.le)
-    (Nat.cast_nonneg b)).trans_eq ?_)
-  rw [Real.exp_neg, Real.exp_log (by positivity)]
-  field_simp
 
 private theorem andreev_shrinkage_sandwich {b m : ℕ} {p : ℝ}
     (hp0 : 0 < p) (hp15 : p ≤ 1 / 5) (h : BooleanFunction b)
@@ -238,9 +184,8 @@ private theorem andreev_shrinkage_sandwich {b m : ℕ} {p : ℝ}
   obtain ⟨f, hf_comp, hf_sz⟩ := exists_computes_leafSize_eq g
   have hexp_ub := expected_formulaSize_restrict_le hp0 hp1 f
   rw [show f.eval interpretation = g from funext fun x => hf_comp x] at hexp_ub
-  have hLf_le : (f.leafSize : ℝ) ≤ (formulaSize (andreev b m) : ℝ) := by
-    rw [hf_sz]
-    exact_mod_cast formulaSize_comp_fill_le (andreev b m) (andreevFixTable b m h)
+  have hLf_le : (f.leafSize : ℝ) ≤ (formulaSize (andreev b m) : ℝ) :=
+    hf_sz ▸ Nat.cast_le.mpr (formulaSize_comp_fill_le (andreev b m) (andreevFixTable b m h))
   have h1p_ge5 : (5 : ℝ) ≤ 1 / p := by rw [le_div_iff₀ hp0]; linarith
   have hlogp_0 : 0 ≤ Real.logb 2 (1 / p) := Real.logb_nonneg one_lt_two (by linarith)
   have hM_bound :
@@ -301,7 +246,7 @@ private theorem andreev_restriction_log_bounds {b m : ℕ} (hb64 : 64 ≤ b) {N 
       exact mul_le_of_le_one_right hlog_pos.le hlog2_le
     have h2b_le : (2 * (b : ℝ)) ≤ (Real.logb 2 N) ^ 2 := by
       have hb_le_N : (b : ℝ) ≤ Real.logb 2 N := hlogN_ge
-      nlinarith [show (64 : ℝ) ≤ (b : ℝ) by exact_mod_cast hb64]
+      cast_nlinarith
     have hlogb_sq : Real.logb 2 (2 * (b : ℝ)) ≤ 2 * Real.logb 2 (Real.logb 2 N) := by
       calc
         Real.logb 2 (2 * (b : ℝ)) ≤ Real.logb 2 ((Real.logb 2 N) ^ 2) :=
@@ -376,7 +321,10 @@ theorem andreev_almost_cubic_formulaSize_lower_bound :
     rw [div_le_iff₀ (by positivity)]
     linarith [hm'.trans hm_ge]
   have hp1 : p ≤ 1 := by linarith
-  have hbad := rpProb_andreevBlock_empty_at_log (by omega) hm_pos_nat rfl hp0.le hp1
+  have hbad := rpProb_exists_block_empty_le_of_log hp0.le hp1 (by norm_num : (0 : ℝ) < 1 / 2)
+    (andreevBlock b m) (fun j => (card_andreevBlock b m j).ge) (by
+      rw [Fintype.card_fin, show (b : ℝ) / (1 / 2) = 2 * (b : ℝ) by ring]
+      exact (mul_div_cancel₀ _ (by positivity : (m : ℝ) ≠ 0)).symm.le)
   have hmain_ineq := andreev_shrinkage_sandwich hp0 hp15 h hbad
   obtain ⟨hloglogN_ge, hlog2b_le, hlogp_le_b⟩ :=
     andreev_restriction_log_bounds hb64 hlogN_ge hm_le rfl hlog_pos hp0
@@ -427,7 +375,7 @@ theorem andreev_almost_cubic_formulaSize_lower_bound :
     (hlogp_le_b.trans hlogN_ge) hp_bound
   have hquarter : (formulaSize h : ℝ) / 4 ≤
       12001 * p ^ 2 * L * Real.logb 2 (1 / p) * Real.sqrt (Real.logb 2 (1 / p)) := by
-    linarith only [hmain_ineq, show (4 : ℝ) ≤ (formulaSize h : ℝ) by exact_mod_cast hfour]
+    cast_linarith [hmain_ineq]
   have hbase : N / (24 * z) ≤ (formulaSize h : ℝ) / 4 := by
     rw [div_le_iff₀ (by positivity)]
     nlinarith only [hLower]

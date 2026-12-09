@@ -11,6 +11,7 @@ public import CslibFrontier.Foundations.Geometry.CAT0.BalancedLayout
 public import CslibFrontier.Foundations.Geometry.CAT0.BarycentricScore
 public import Mathlib.Analysis.SpecialFunctions.Log.Base
 import CslibFrontier.Probability.Minimax
+import CslibFrontier.Tactic.SumRing
 import Mathlib.Geometry.Convex.ConvexSpace.CompactSpaceStdSimplex
 
 /-!
@@ -175,6 +176,62 @@ namespace LampConfig
 
 variable {M : ProductClass} {n : ℕ} {ι : Type*} {D : ℝ}
 
+private theorem mix_centered {κ : Type} [Fintype κ] (c : κ → LampConfig M.toHadamardClass n ι D)
+    (w : κ → ℝ) (y : PiLp 2 fun k => (c k).Y) :
+    ∑ i, pairing (EuclideanCone.piFamily fun k => (c k).K).tip y
+      (WithLp.toLp 2 fun k => (c k).K.dilate (√(w k)) ((c k).x i)) ≤ 0 := by
+  simp only [EuclideanCone.pairing_piFamily_tip]
+  rw [Finset.sum_comm]
+  refine Finset.sum_nonpos fun k _ => ?_
+  change ∑ i, pairing (c k).K.tip (y k) ((c k).K.dilate (√(w k)) ((c k).x i)) ≤ 0
+  simp only [(c k).K.pairing_dilate_right (sqrt_nonneg _), ← Finset.mul_sum]
+  exact mul_nonpos_of_nonneg_of_nonpos (sqrt_nonneg _) ((c k).centered (y k))
+
+private theorem mix_norm_sq {κ : Type} [Fintype κ] (c : κ → LampConfig M.toHadamardClass n ι D)
+    (w : κ → ℝ) (hw : ∀ k, 0 ≤ w k) (hw1 : ∑ k, w k = 1) :
+    ∑ i, dist (EuclideanCone.piFamily fun k => (c k).K).tip
+      (WithLp.toLp 2 fun k => (c k).K.dilate (√(w k)) ((c k).x i)) ^ 2 = n := by
+  simp only [EuclideanCone.dist_piFamily_tip_sq]
+  change ∑ i, ∑ k, dist (c k).K.tip ((c k).K.dilate (√(w k)) ((c k).x i)) ^ 2 = n
+  have hk (i : Fin n) (k : κ) : dist (c k).K.tip ((c k).K.dilate (√(w k)) ((c k).x i)) ^ 2 =
+      w k * dist (c k).K.tip ((c k).x i) ^ 2 := by
+    rw [(c k).K.dist_tip_dilate (sqrt_nonneg _), mul_pow, sq_sqrt (hw k)]
+  simp only [hk]
+  rw [Finset.sum_comm]
+  simp only [← Finset.mul_sum, (c _).norm_sq, ← Finset.sum_mul, hw1, one_mul]
+
+private theorem mix_close {κ : Type} [Fintype κ] (c : κ → LampConfig M.toHadamardClass n ι D)
+    (w : κ → ℝ) (hw : ∀ k, 0 ≤ w k) (hw1 : ∑ k, w k = 1) (ℓ : ι) :
+    dist (WithLp.toLp 2 fun k => (c k).K.dilate (√(w k)) ((c k).Z ℓ false))
+      (WithLp.toLp 2 fun k => (c k).K.dilate (√(w k)) ((c k).Z ℓ true)) ≤ 1 := by
+  refine (pow_le_pow_iff_left₀ dist_nonneg zero_le_one two_ne_zero).1 ?_
+  rw [PiLp.dist_sq_eq_sum, one_pow]
+  change ∑ k, dist ((c k).K.dilate (√(w k)) ((c k).Z ℓ false))
+    ((c k).K.dilate (√(w k)) ((c k).Z ℓ true)) ^ 2 ≤ 1
+  calc ∑ k, dist ((c k).K.dilate (√(w k)) ((c k).Z ℓ false))
+        ((c k).K.dilate (√(w k)) ((c k).Z ℓ true)) ^ 2
+      = ∑ k, w k * dist ((c k).Z ℓ false) ((c k).Z ℓ true) ^ 2 := by
+        refine Finset.sum_congr rfl fun k _ => ?_
+        rw [(c k).K.dist_dilate_dilate (sqrt_nonneg _), mul_pow, sq_sqrt (hw k)]
+    _ ≤ ∑ k, w k * 1 := Finset.sum_le_sum fun k _ => mul_le_mul_of_nonneg_left
+        (pow_le_one₀ dist_nonneg ((c k).close ℓ)) (hw k)
+    _ = 1 := by simp [hw1]
+
+private theorem mix_radius {κ : Type} [Fintype κ] (c : κ → LampConfig M.toHadamardClass n ι D)
+    (w : κ → ℝ) (hw : ∀ k, 0 ≤ w k) (hw1 : ∑ k, w k = 1) (hD : 0 ≤ D) (ℓ : ι) (v : Bool) :
+    dist (EuclideanCone.piFamily fun k => (c k).K).tip
+      (WithLp.toLp 2 fun k => (c k).K.dilate (√(w k)) ((c k).Z ℓ v)) ≤ D := by
+  refine (pow_le_pow_iff_left₀ dist_nonneg hD two_ne_zero).1 ?_
+  rw [EuclideanCone.dist_piFamily_tip_sq]
+  change ∑ k, dist (c k).K.tip ((c k).K.dilate (√(w k)) ((c k).Z ℓ v)) ^ 2 ≤ D ^ 2
+  calc ∑ k, dist (c k).K.tip ((c k).K.dilate (√(w k)) ((c k).Z ℓ v)) ^ 2
+      = ∑ k, w k * dist (c k).K.tip ((c k).Z ℓ v) ^ 2 := by
+        refine Finset.sum_congr rfl fun k _ => ?_
+        rw [(c k).K.dist_tip_dilate (sqrt_nonneg _), mul_pow, sq_sqrt (hw k)]
+    _ ≤ ∑ k, w k * D ^ 2 := Finset.sum_le_sum fun k _ => mul_le_mul_of_nonneg_left
+        (pow_le_pow_left₀ dist_nonneg ((c k).radius ℓ v) 2) (hw k)
+    _ = D ^ 2 := by rw [← Finset.sum_mul, hw1, one_mul]
+
 /-- **The weighted product** of finitely many configurations: the `ℓ²` product of their cones,
 with the points of the factor `k` dilated by `√w_k`. -/
 private noncomputable def mix {κ : Type} [Fintype κ] (c : κ → LampConfig M.toHadamardClass n ι D)
@@ -185,46 +242,10 @@ private noncomputable def mix {κ : Type} [Fintype κ] (c : κ → LampConfig M.
   x i := WithLp.toLp 2 fun k => (c k).K.dilate (√(w k)) ((c k).x i)
   Z ℓ v := WithLp.toLp 2 fun k => (c k).K.dilate (√(w k)) ((c k).Z ℓ v)
   mem := M.pi κ _ fun k => (c k).mem
-  centered y := by
-    simp only [EuclideanCone.pairing_piFamily_tip]
-    rw [Finset.sum_comm]
-    refine Finset.sum_nonpos fun k _ => ?_
-    change ∑ i, pairing (c k).K.tip (y k) ((c k).K.dilate (√(w k)) ((c k).x i)) ≤ 0
-    simp only [(c k).K.pairing_dilate_right (sqrt_nonneg _), ← Finset.mul_sum]
-    exact mul_nonpos_of_nonneg_of_nonpos (sqrt_nonneg _) ((c k).centered (y k))
-  norm_sq := by
-    simp only [EuclideanCone.dist_piFamily_tip_sq]
-    change ∑ i, ∑ k, dist (c k).K.tip ((c k).K.dilate (√(w k)) ((c k).x i)) ^ 2 = n
-    have hk (i : Fin n) (k : κ) : dist (c k).K.tip ((c k).K.dilate (√(w k)) ((c k).x i)) ^ 2 =
-        w k * dist (c k).K.tip ((c k).x i) ^ 2 := by
-      rw [(c k).K.dist_tip_dilate (sqrt_nonneg _), mul_pow, sq_sqrt (hw k)]
-    simp only [hk]
-    rw [Finset.sum_comm]
-    simp only [← Finset.mul_sum, (c _).norm_sq, ← Finset.sum_mul, hw1, one_mul]
-  close ℓ := by
-    refine (pow_le_pow_iff_left₀ dist_nonneg zero_le_one two_ne_zero).1 ?_
-    rw [PiLp.dist_sq_eq_sum, one_pow]
-    change ∑ k, dist ((c k).K.dilate (√(w k)) ((c k).Z ℓ false))
-      ((c k).K.dilate (√(w k)) ((c k).Z ℓ true)) ^ 2 ≤ 1
-    calc ∑ k, dist ((c k).K.dilate (√(w k)) ((c k).Z ℓ false))
-          ((c k).K.dilate (√(w k)) ((c k).Z ℓ true)) ^ 2
-        = ∑ k, w k * dist ((c k).Z ℓ false) ((c k).Z ℓ true) ^ 2 := by
-          refine Finset.sum_congr rfl fun k _ => ?_
-          rw [(c k).K.dist_dilate_dilate (sqrt_nonneg _), mul_pow, sq_sqrt (hw k)]
-      _ ≤ ∑ k, w k * 1 := Finset.sum_le_sum fun k _ => mul_le_mul_of_nonneg_left
-          (pow_le_one₀ dist_nonneg ((c k).close ℓ)) (hw k)
-      _ = 1 := by simp [hw1]
-  radius ℓ v := by
-    refine (pow_le_pow_iff_left₀ dist_nonneg hD two_ne_zero).1 ?_
-    rw [EuclideanCone.dist_piFamily_tip_sq]
-    change ∑ k, dist (c k).K.tip ((c k).K.dilate (√(w k)) ((c k).Z ℓ v)) ^ 2 ≤ D ^ 2
-    calc ∑ k, dist (c k).K.tip ((c k).K.dilate (√(w k)) ((c k).Z ℓ v)) ^ 2
-        = ∑ k, w k * dist (c k).K.tip ((c k).Z ℓ v) ^ 2 := by
-          refine Finset.sum_congr rfl fun k _ => ?_
-          rw [(c k).K.dist_tip_dilate (sqrt_nonneg _), mul_pow, sq_sqrt (hw k)]
-      _ ≤ ∑ k, w k * D ^ 2 := Finset.sum_le_sum fun k _ => mul_le_mul_of_nonneg_left
-          (pow_le_pow_left₀ dist_nonneg ((c k).radius ℓ v) 2) (hw k)
-      _ = D ^ 2 := by rw [← Finset.sum_mul, hw1, one_mul]
+  centered := mix_centered c w
+  norm_sq := mix_norm_sq c w hw hw1
+  close := mix_close c w hw hw1
+  radius := mix_radius c w hw hw1 hD
 
 /-- The scores of the weighted product are the weighted means of the scores. -/
 private theorem score_mix {κ : Type} [Fintype κ] (c : κ → LampConfig M.toHadamardClass n ι D)
@@ -237,12 +258,9 @@ private theorem score_mix {κ : Type} [Fintype κ] (c : κ → LampConfig M.toHa
   simp only [EuclideanCone.pairing_piFamily_tip]
   change ∑ i, ∑ k, pairing (c k).K.tip ((c k).K.dilate (√(w k)) ((c k).x i))
       ((c k).K.dilate (√(w k)) ((c k).Z ℓ (b ℓ i))) = _
-  rw [Finset.sum_comm]
-  refine Finset.sum_congr rfl fun k _ => ?_
-  rw [Finset.mul_sum]
-  refine Finset.sum_congr rfl fun i _ => ?_
-  rw [(c k).K.pairing_dilate_left (sqrt_nonneg _), (c k).K.pairing_dilate_right (sqrt_nonneg _),
-    ← mul_assoc, mul_self_sqrt (hw k)]
+  sum_ring [fun k => (c k).K.pairing_dilate_left (sqrt_nonneg (w k)),
+    fun k => (c k).K.pairing_dilate_right (sqrt_nonneg (w k)), ← mul_assoc,
+    fun k => mul_self_sqrt (hw k)]
 
 /-- **Symmetrization over the cyclic translates.** A configuration for the translates
 `(ℓ, t) ↦ (i ↦ b_ℓ(i + t))` scoring at least `v` on each of them gives, in the product of `n`
@@ -307,13 +325,15 @@ layouts `b_ℓ`, some Euclidean cone in the class has unit centered rows `x_i` a
 theorem ProductClass.exists_lampCertificate_of_barycentricSeparation (M : ProductClass)
     {c C : ℝ} (hc : 0 < c) (hC : 0 ≤ C) (h : BarycentricSeparation M.toHadamardClass c C)
     {n : ℕ} (hn : 2 ≤ n)
-    {ι : Type} [Fintype ι] [Nonempty ι] (b : ι → Fin n → Bool) (hb : ∀ ℓ, IsBalanced (b ℓ)) :
+    {ι : Type*} [Fintype ι] [Nonempty ι] (b : ι → Fin n → Bool) (hb : ∀ ℓ, IsBalanced (b ℓ)) :
     ∃ (Y : Type) (_ : MetricSpace Y) (K : EuclideanCone Y) (x : Fin n → Y) (Z : ι → Bool → Y),
       M.Mem Y ∧ (∀ i, dist K.tip (x i) = 1) ∧ K.Centered x ∧
       (∀ ℓ, dist (Z ℓ false) (Z ℓ true) ≤ 1) ∧
       (∀ ℓ v, dist K.tip (Z ℓ v) ≤ C * √(2 * logb 2 n + logb 2 (Fintype.card ι))) ∧
       ∀ ℓ, c * n / (4 * √(logb 2 n)) ≤ ∑ i, pairing K.tip (x i) (Z ℓ (b ℓ i)) := by
+  let e : ι ≃ Fin (Fintype.card ι) := Fintype.equivFin ι
   have : NeZero n := ⟨by omega⟩
+  have : Nonempty (Fin (Fintype.card ι)) := ⟨e (Classical.arbitrary ι)⟩
   have hn0 : (0 : ℝ) < n := by exact_mod_cast (show 0 < n by omega)
   set m := logb 2 (n : ℝ) with hm
   have hm1 : 1 ≤ m := by
@@ -321,28 +341,30 @@ theorem ProductClass.exists_lampCertificate_of_barycentricSeparation (M : Produc
     norm_num
     exact_mod_cast hn
   have hm0 : 0 < √m := sqrt_pos.2 (by linarith)
-  -- the translates
-  set b' : ι × Fin n → Fin n → Bool := fun p i => b p.1 (i + p.2) with hb'def
-  have hb' : ∀ p, IsBalanced (b' p) := fun p => (hb p.1).translate p.2
+  -- the translates (reindexed onto `Fin (Fintype.card ι) : Type`)
+  let b₀ : Fin (Fintype.card ι) → Fin n → Bool := b ∘ e.symm
+  set b' : Fin (Fintype.card ι) × Fin n → Fin n → Bool := fun p i => b₀ p.1 (i + p.2) with hb'def
+  have hb' : ∀ p, IsBalanced (b' p) := fun p => (hb (e.symm p.1)).translate p.2
   set D := C * √(2 * m + logb 2 (Fintype.card ι)) with hD
-  have hcard : logb 2 (n : ℝ) + logb 2 (Fintype.card (ι × Fin n)) =
+  have hcard : logb 2 (n : ℝ) + logb 2 (Fintype.card (Fin (Fintype.card ι) × Fin n)) =
       2 * m + logb 2 (Fintype.card ι) := by
     have hι : (0 : ℝ) < Fintype.card ι := by exact_mod_cast Fintype.card_pos
-    rw [Fintype.card_prod, Fintype.card_fin, Nat.cast_mul,
+    rw [Fintype.card_prod, Fintype.card_fin, Fintype.card_fin, Nat.cast_mul,
       Real.logb_mul hι.ne' hn0.ne', ← hm]
     ring
   have hD0 : 0 ≤ D := mul_nonneg hC (sqrt_nonneg _)
   set s := c / √m with hs
   have hs0 : 0 < s := div_pos hc hm0
   -- a configuration for every distribution
-  have hcfg (q : Convexity.StdSimplex ℝ (ι × Fin n)) :
-      ∃ σ : LampConfig M.toHadamardClass n (ι × Fin n) D,
+  have hcfg (q : Convexity.StdSimplex ℝ (Fin (Fintype.card ι) × Fin n)) :
+      ∃ σ : LampConfig M.toHadamardClass n (Fin (Fintype.card ι) × Fin n) D,
         n * s / 2 ≤ ∑ p, q.weights p * σ.score b' p := by
     have hq1 : ∑ p, q.weights p = 1 := by
       have := q.total
       rwa [Finsupp.sum_fintype _ _ fun _ => rfl] at this
     obtain ⟨Y, _, z, u, hY, hz1, hzD, hu, hsep⟩ :=
-      h n (ι × Fin n) hn b' hb' (fun p => q.weights p) (fun p => q.weights_nonneg p) hq1
+      h n (Fin (Fintype.card ι) × Fin n) hn b' hb' (fun p => q.weights p)
+        (fun p => q.weights_nonneg p) hq1
     rw [hcard] at hzD
     obtain ⟨Cn, _, K, x, Z, hCn, hcent, hnorm, hZ1, hZD, hscore⟩ :=
       M.toHadamardClass.exists_score hY (by omega) b' (fun p => q.weights p)
@@ -350,16 +372,17 @@ theorem ProductClass.exists_lampCertificate_of_barycentricSeparation (M : Produc
     exact ⟨⟨Cn, K, x, Z, hCn, hcent, hnorm, fun p => (hZ1 p).trans (hz1 p), hZD⟩, hscore⟩
   -- finitely many configurations, mixed
   obtain ⟨k, σ, w, hw, hw1, hmix⟩ := exists_mix_of_forall
-    (fun (σ : LampConfig M.toHadamardClass n (ι × Fin n) D) p => σ.score b' p)
+    (fun (σ : LampConfig M.toHadamardClass n (Fin (Fintype.card ι) × Fin n) D) p => σ.score b' p)
     (v := n * s / 2) (v' := n * s / 4) (by nlinarith) hcfg
   set mixed := LampConfig.mix σ w hw hw1 hD0
-  have hscore (ℓ : ι) (t : Fin n) : n * s / 4 ≤ mixed.score b' (ℓ, t) := by
+  have hscore (ℓ : Fin (Fintype.card ι)) (t : Fin n) : n * s / 4 ≤ mixed.score b' (ℓ, t) := by
     rw [LampConfig.score_mix]
     exact hmix (ℓ, t)
   obtain ⟨Y, _, K, x, Z, hY, hunit, hcent, hclose, hrad, hsc⟩ :=
-    mixed.symmetrize hD0 b hscore
-  refine ⟨Y, inferInstance, K, x, Z, hY, hunit, hcent, hclose, hrad, fun ℓ => ?_⟩
+    mixed.symmetrize hD0 b₀ hscore
+  refine ⟨Y, inferInstance, K, x, fun ℓ => Z (e ℓ), hY, hunit, hcent, fun ℓ => hclose (e ℓ),
+    fun ℓ => hrad (e ℓ), fun ℓ => ?_⟩
   calc c * n / (4 * √m) = n * s / 4 := by rw [hs]; field_simp
-    _ ≤ _ := hsc ℓ
+    _ ≤ _ := by simpa [b₀] using hsc (e ℓ)
 
 end Cslib.CAT0

@@ -14,6 +14,8 @@ public import CslibFrontier.Computability.Machines.Turing.MultiTape.Encodings.St
 public import Mathlib.LinearAlgebra.Span.Basic
 public import Mathlib.Data.ZMod.Basic
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Encodings.Length
+import CslibFrontier.Computability.Machines.Turing.MultiTape.ResourceBounds.Polynomial.Automation
+import CslibFrontier.Tactic.EncLen
 import Mathlib.Data.Nat.Prime.Basic
 import Mathlib.Data.List.GetD
 import Mathlib.Data.List.Zip
@@ -675,8 +677,7 @@ theorem IsPivotBasis.enc_length_le {p N : ℕ} {B : PivotBasis} (hB : IsPivotBas
       have h1 := length_encList_le encNat pr.row (b := (encNat p).length) (fun x hx => by
         simpa only [encNat_apply, Nat.size_eq_bits_len] using Nat.size_le_size (hlt x hx).le)
       simpa [hlen] using h1
-    simp only [encPivotRow_apply, length_encProd, encUnary_apply, List.length_replicate]
-    omega
+    enc_len [encPivotRow_apply]
   exact (length_encList_le encPivotRow B helem).trans
     (Nat.mul_le_mul_right _ hB.length_le)
 
@@ -853,7 +854,7 @@ theorem computableInPolyTime_reduceVec :
     (computableInPolyTime_modVec.comp ((fst _ _).fst'.prod (snd _ _)))
     hstep
     (B := fun x => (encPivotBasisVec x).length * (2 * (encPivotBasisVec x).length + 1))
-    (PolyBounded.self.mul (((PolyBounded.const 2).mul .self).add (.const 1))) ?_
+    (by growth_poly) ?_
   intro x i _
   rcases x with ⟨⟨p, B⟩, v⟩
   set cur := ((B.take i).foldl (fun c pr => subScaledMod p (c.getD pr.index 0) c pr.row)
@@ -908,66 +909,64 @@ theorem computableInPolyTime_scaleMod :
   have hx := snd (encProd (encProd encNat encNat) encZModVec) encNat
   exact binary_mod' (binary_mul' hc hx) hp
 
+/-- Input bundle for appending a newly normalized pivot row inside `insertBasis`. -/
+private structure InsertPivotIn where
+  /-- Prime modulus `p`. -/
+  modulus : ℕ
+  /-- Current pivot basis. -/
+  basis : PivotBasis
+  /-- Reduced row vector to normalize and insert. -/
+  vec : List ℕ
+  /-- First nonzero column index (pivot position) of `vec`. -/
+  pivot : ℕ
+
+/-- Private flattened right-nested `encProd` encoding of `InsertPivotIn` (`modulus` in binary
+`encNat`, `basis` via `encPivotBasis`, `vec` via `encZModVec`, `pivot` in unary `encUnary`);
+purely private helper layout (no public encoded words change). -/
+private enc_structure encInsertPivotIn : InsertPivotIn where
+  modulus : encNat,
+  basis : encPivotBasis,
+  vec : encZModVec,
+  pivot : encUnary
+
 /-- Inserting a vector into a pivot basis modulo `p` is polynomial-time. -/
 @[fun_prop]
 theorem computableInPolyTime_insertBasis :
     ComputableInPolyTime (fun x : (ℕ × PivotBasis) × List ℕ => insertBasis x.1.1 x.1.2 x.2)
       encPivotBasisVec encPivotBasis := by
-  have heq (x : (ℕ × PivotBasis) × List ℕ) :
-      insertBasis x.1.1 x.1.2 x.2 =
-        (firstNonzero (reduceVec x.1.1 x.1.2 x.2)).elim x.1.2 (fun piv =>
-          x.1.2 ++ [⟨piv, scaleMod x.1.1 (BinaryGcd.modInv
-            ((reduceVec x.1.1 x.1.2 x.2).getD piv 0) x.1.1) (reduceVec x.1.1 x.1.2 x.2)⟩]) := by
+  have heq (p : ℕ) (B : PivotBasis) (v : List ℕ) :
+      insertBasis p B v =
+        (firstNonzero (reduceVec p B v)).elim B (fun piv =>
+          B ++ [⟨piv, scaleMod p (BinaryGcd.modInv
+            ((reduceVec p B v).getD piv 0) p) (reduceVec p B v)⟩]) := by
     unfold insertBasis
     dsimp only
-    cases firstNonzero (reduceVec x.1.1 x.1.2 x.2) <;> rfl
+    cases firstNonzero (reduceVec p B v) <;> rfl
   simp_rw [heq]
   have hfn : ComputableInPolyTime
       (fun x : (ℕ × PivotBasis) × List ℕ => firstNonzero (reduceVec x.1.1 x.1.2 x.2))
       encPivotBasisVec (encSilentOption encUnary) :=
     computableInPolyTime_firstNonzero.comp computableInPolyTime_reduceVec
-  refine optionElimWithInput hfn (fst _ _).snd' ?_
-  have hp : ComputableInPolyTime
-      (fun q : ((ℕ × PivotBasis) × List ℕ) × ℕ => q.1.1.1)
-      (encProd encPivotBasisVec encUnary) encNat := (fst _ _).fst'.fst'
-  have hB : ComputableInPolyTime
-      (fun q : ((ℕ × PivotBasis) × List ℕ) × ℕ => q.1.1.2)
-      (encProd encPivotBasisVec encUnary) encPivotBasis := (fst _ _).fst'.snd'
-  have hpiv : ComputableInPolyTime
-      (fun q : ((ℕ × PivotBasis) × List ℕ) × ℕ => q.2)
-      (encProd encPivotBasisVec encUnary) encUnary := snd _ _
-  have hr : ComputableInPolyTime
-      (fun q : ((ℕ × PivotBasis) × List ℕ) × ℕ => reduceVec q.1.1.1 q.1.1.2 q.1.2)
-      (encProd encPivotBasisVec encUnary) encZModVec :=
-    computableInPolyTime_reduceVec.comp (fst _ _)
-  have hget : ComputableInPolyTime
-      (fun q : ((ℕ × PivotBasis) × List ℕ) × ℕ => (reduceVec q.1.1.1 q.1.1.2 q.1.2).getD q.2 0)
-      (encProd encPivotBasisVec encUnary) encNat := listGetDWithInput hr hpiv 0
-  have hinv : ComputableInPolyTime
-      (fun q : ((ℕ × PivotBasis) × List ℕ) × ℕ =>
-        BinaryGcd.modInv ((reduceVec q.1.1.1 q.1.1.2 q.1.2).getD q.2 0) q.1.1.1)
-      (encProd encPivotBasisVec encUnary) encNat := binary_modInv' hget hp
-  have hrow : ComputableInPolyTime
-      (fun q : ((ℕ × PivotBasis) × List ℕ) × ℕ =>
-        scaleMod q.1.1.1 (BinaryGcd.modInv ((reduceVec q.1.1.1 q.1.1.2 q.1.2).getD q.2 0)
-          q.1.1.1) (reduceVec q.1.1.1 q.1.1.2 q.1.2))
-      (encProd encPivotBasisVec encUnary) encZModVec :=
-    computableInPolyTime_scaleMod.comp ((hp.prod hinv).prod hr)
-  have hpr : ComputableInPolyTime
-      (fun q : ((ℕ × PivotBasis) × List ℕ) × ℕ =>
-        PivotRow.mk q.2 (scaleMod q.1.1.1 (BinaryGcd.modInv
-          ((reduceVec q.1.1.1 q.1.1.2 q.1.2).getD q.2 0) q.1.1.1)
-          (reduceVec q.1.1.1 q.1.1.2 q.1.2)))
-      (encProd encPivotBasisVec encUnary) encPivotRow :=
-    encPivotRow_mk_polyTime hpiv hrow
-  have hsing : ComputableInPolyTime
-      (fun q : ((ℕ × PivotBasis) × List ℕ) × ℕ =>
-        [PivotRow.mk q.2 (scaleMod q.1.1.1 (BinaryGcd.modInv
-          ((reduceVec q.1.1.1 q.1.1.2 q.1.2).getD q.2 0) q.1.1.1)
-          (reduceVec q.1.1.1 q.1.1.2 q.1.2))])
-      (encProd encPivotBasisVec encUnary) encPivotBasis :=
-    (cons encPivotRow).comp (hpr.prod (const []))
-  exact (listAppend encPivotRow).comp (hB.prod hsing)
+  have hbody : ComputableInPolyTime
+      (fun q : InsertPivotIn =>
+        q.basis ++ [⟨q.pivot, scaleMod q.modulus (BinaryGcd.modInv
+          ((reduceVec q.modulus q.basis q.vec).getD q.pivot 0) q.modulus)
+          (reduceVec q.modulus q.basis q.vec)⟩])
+      encInsertPivotIn encPivotBasis := by
+    have hp := encInsertPivotIn_modulus_polyTime id'
+    have hB := encInsertPivotIn_basis_polyTime id'
+    have hv := encInsertPivotIn_vec_polyTime id'
+    have hpiv := encInsertPivotIn_pivot_polyTime id'
+    have hr := computableInPolyTime_reduceVec.comp ((hp.prod hB).prod hv)
+    have hget := listGetDWithInput hr hpiv 0
+    have hinv := binary_modInv' hget hp
+    have hrow := computableInPolyTime_scaleMod.comp ((hp.prod hinv).prod hr)
+    have hpr := encPivotRow_mk_polyTime hpiv hrow
+    have hsing := (cons encPivotRow).comp (hpr.prod (const []))
+    exact (listAppend encPivotRow).comp (hB.prod hsing)
+  exact optionElimWithInput hfn (fst _ _).snd'
+    (hbody.comp (encInsertPivotIn_mk_polyTime (fst _ _).fst'.fst' (fst _ _).fst'.snd'
+      (fst _ _).snd' (snd _ _)))
 
 /-- Testing span membership via `inSpanBool` is polynomial-time. -/
 @[fun_prop]
@@ -1020,14 +1019,11 @@ theorem enc_length_insertBasis_le (p : ℕ) (B : PivotBasis) (v : List ℕ) :
       (length_encList_le encNat row hrow_elem).trans (Nat.mul_le_mul_right _ hrow_len)
     have hpair_enc : (encPivotRow ⟨piv, row⟩).length ≤
         2 * v.length + 1 + v.length * (2 * (encNat p).length + 1) := by
-      simp only [encPivotRow_apply, length_encProd, encUnary_apply, List.length_replicate]
-      omega
+      enc_len [encPivotRow_apply]
     change (encList encPivotRow (B ++ [⟨piv, row⟩])).length ≤
       (encList encPivotRow B).length +
         (2 * (2 * v.length + 1 + v.length * (2 * (encNat p).length + 1)) + 1)
-    simp only [encList_append, List.length_append, encList_cons, encList_nil,
-      List.append_nil, length_delimit]
-    omega
+    enc_len [encList_append, List.append_nil]
 
 /-- Inserting a list of candidate vectors sequentially into a pivot basis is polynomial-time. -/
 @[fun_prop]
@@ -1044,9 +1040,7 @@ theorem computableInPolyTime_vecListInsert :
     computableInPolyTime_insertBasis
     (growth := fun x => 2 * (2 * (encIn x).length + 1 +
       (encIn x).length * (2 * (encIn x).length + 1)) + 1)
-    (((PolyBounded.const 2).mul
-      ((((PolyBounded.const 2).mul .self).add (.const 1)).add
-        (PolyBounded.self.mul (((PolyBounded.const 2).mul .self).add (.const 1))))).add (.const 1))
+    (by growth_poly)
     ?_
   intro x B v hv
   rcases x with ⟨⟨p, B₀⟩, vs⟩
